@@ -2649,3 +2649,50 @@ img, video { max-width: 100%; }
 /* Splash: size the <picture> wrapper (not the img) so the logo stays exactly in the middle of the ring on every phone */
 .splash-mark picture { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; width: 82%; max-width: 82%; flex: 0 0 82%; }
 .splash-mark .splash-logo { width: 100%; max-width: 100%; margin: 0 auto; }
+
+/* ================================================================
+   Branded loading look (instead of black / empty boxes while photos & videos load)
+   A faint Swaad E Punjab logo with a moving shine sits BEHIND the photo; the photo covers it once loaded.
+   ================================================================ */
+@keyframes spPhShine { 0% { background-position: -160% 0, center; } 100% { background-position: 260% 0, center; } }
+@keyframes spPhBreath { 0%, 100% { opacity: .38; } 50% { opacity: .62; } }
+.best-card-img, .food-card-image-wrap, .featured-card, .cat3d-plate { position: relative; isolation: isolate; }
+.best-card-img::before, .food-card-image-wrap::before, .featured-card::before, .cat3d-plate::before, .sp-ph::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background-color: #F7EEDC;
+  background-image: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.75) 50%, rgba(255,255,255,0) 70%), url('/brand/logo.webp');
+  background-repeat: no-repeat;
+  background-size: 55% 100%, 62% auto;
+  background-position: -160% 0, center;
+  animation: spPhShine 1.5s linear infinite, spPhBreath 2.2s ease-in-out infinite;
+}
+.sp-ph { isolation: isolate; }
+.cat3d-plate::before { background-size: 55% 100%, 78% auto; }
+/* when the box already shows our logo (no photo), no shimmer behind it */
+.best-card-img:has(.no-photo, .img-logo-fallback)::before,
+.food-card-image-wrap:has(.no-photo, .img-logo-fallback)::before,
+.cat3d-plate:has(.cat3d-logo, .img-logo-fallback)::before { display: none; }
+
+/* Promo banner: cream logo loader instead of a black box until the video / photo appears */
+@keyframes spBannerPulse { 0%, 100% { transform: translate(-50%, -50%) scale(.95); opacity: .75; } 50% { transform: translate(-50%, -50%) scale(1.03); opacity: 1; } }
+@keyframes spBannerSpin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+.promo-slider-container { background: radial-gradient(circle at 50% 45%, #FFF8EA 0%, #F5E6C8 75%) !important; container-type: size; }
+.promo-slider-container::before {
+  content: ''; position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none;
+  width: min(250px, 66cqh, 60cqw); aspect-ratio: 547 / 240;
+  transform: translate(-50%, -50%);
+  background: url('/brand/logo.webp') center / contain no-repeat;
+  animation: spBannerPulse 1.6s ease-in-out infinite;
+}
+.promo-slider-container::after {
+  content: ''; position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none;
+  height: min(300px, 84cqh); aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%; border: 3px solid rgba(230,168,23,.18); border-top-color: #E6A817; border-right-color: #C2185B;
+  animation: spBannerSpin 1.3s linear infinite;
+}
+.promo-slide.video-only { background: transparent !important; }
+@media (prefers-reduced-motion: reduce) {
+  .best-card-img::before, .food-card-image-wrap::before, .featured-card::before, .cat3d-plate::before, .sp-ph::before,
+  .promo-slider-container::before, .promo-slider-container::after { animation: none; }
+}

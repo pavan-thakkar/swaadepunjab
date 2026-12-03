@@ -287,6 +287,7 @@ export default function ItemDetailPage() {
                   {imagesList.map((imgSrc, idx) => (
                     <div
                       key={idx}
+                      className="sp-ph"
                       style={{
                         position: 'absolute',
                         top: 0,

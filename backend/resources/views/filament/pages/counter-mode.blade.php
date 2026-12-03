@@ -1,14 +1,35 @@
 <x-filament-panels::page>
     <style>
-        .cm-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+        .cm-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
         @media (max-width: 1024px) { .cm-wrap { grid-template-columns: 1fr; } }
-        .cm-strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #2C1A00; color: #FFF8E7; border-radius: 16px; padding: 10px 12px; }
+        .cm-menu { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+        .cm-toolbar { display: flex; flex-direction: column; gap: 10px; }
+        .cm-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; background: #fff; border: 1px solid #EDE0C4; border-radius: 14px; }
+        .cm-search:focus-within { border-color: #C98F0F; box-shadow: 0 0 0 3px rgba(230,168,23,.18); }
+        .cm-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: #1A0F00; }
+        .cm-count { font-size: 12.5px; font-weight: 700; color: #8A7A5C; white-space: nowrap; }
+        .cm-catrow { display: flex; align-items: center; gap: 6px; }
+        .cm-catnav { flex: 0 0 auto; width: 34px; height: 36px; border-radius: 10px; border: 1px solid #EDE0C4; background: #fff; font-size: 20px; font-weight: 800; color: #8A5A00; cursor: pointer; }
+        .cm-catnav:hover { border-color: #C98F0F; }
+        /* Desktop: one screen, nothing falls off — menu scrolls on the left, bill on the right */
+        @media (min-width: 1025px) {
+            .fi-header { display: none; }
+            .fi-page > section { padding-top: 12px !important; padding-bottom: 12px !important; row-gap: 0 !important; }
+            .cm-wrap { height: calc(100vh - 4rem - 24px); min-height: 420px; align-items: stretch; }
+            .cm-menu { min-height: 0; }
+            .cm-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding: 2px 4px 12px 2px; scrollbar-width: thin; }
+            .cm-bill { position: static !important; top: auto !important; height: 100%; max-height: none !important; }
+        }
+        @media (min-width: 1025px) and (max-width: 1366px) { .cm-wrap { grid-template-columns: minmax(0, 1fr) 340px; } }
+        .cm-pay { white-space: nowrap; padding: 0 4px; font-size: 14px; }
+        .cm-strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #2C1A00; color: #FFF8E7; border-radius: 14px; padding: 8px 12px; font-size: 14px; }
         .cm-pend { display: flex; align-items: center; gap: 10px; background: rgba(255,248,231,0.08); border: 1px solid #E6A817; border-radius: 12px; padding: 6px 8px 6px 12px; font-size: 13px; }
-        .cm-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-        .cm-tab { height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #EDE0C4; background: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: #1A0F00; }
+        .cm-tabs { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; flex: 1; min-width: 0; padding: 2px 0; }
+        .cm-tabs::-webkit-scrollbar { display: none; }
+        .cm-tab { flex: 0 0 auto; white-space: nowrap; height: 38px; padding: 0 15px; border-radius: 999px; border: 1px solid #EDE0C4; background: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: #1A0F00; }
         .cm-tab[aria-selected="true"] { background: #2C1A00; border-color: #2C1A00; color: #FFF8E7; }
-        .cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
-        .cm-dish { min-height: 104px; border-radius: 16px; border: 1px solid #EDE0C4; background: #fff; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font: inherit; cursor: pointer; color: #1A0F00; }
+        .cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+        .cm-dish { min-height: 96px; gap: 4px; border-radius: 14px; border: 1px solid #EDE0C4; background: #fff; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font: inherit; cursor: pointer; color: #1A0F00; }
         .cm-dish:hover { border-color: #C98F0F; }
         .cm-dish.in { background: #FFF8E7; border-color: #C98F0F; }
         .cm-dish.out { background: #F3EFE6; cursor: not-allowed; color: #7A6A55; }
@@ -36,6 +57,8 @@
         }
 
         .dark .cm-foot { background: rgb(24 24 27) !important; border-color: rgb(63 63 70) !important; }
+        .dark .cm-search, .dark .cm-catnav { background: rgb(24 24 27); border-color: rgb(63 63 70); color: #fff; }
+        .dark .cm-search input { color: #fff; }
         .dark .cm-bill, .dark .cm-dish, .dark .cm-tab { background: rgb(24 24 27); color: #fff; border-color: rgb(63 63 70); }
         .cm-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #F3EAD6; border-radius: 12px; padding: 4px; gap: 4px; }
         .cm-seg button { height: 40px; border-radius: 9px; border: 0; background: transparent; font: inherit; font-weight: 600; color: #4A3518; cursor: pointer; }
@@ -63,37 +86,46 @@
         .dark .cm-tabsbar { background: rgb(39 39 42); border-color: rgb(63 63 70); }
     </style>
 
-    @if (count($pending))
-        <div class="cm-strip" wire:poll.10s>
+    <div class="cm-wrap">
+        <section aria-label="Menu" class="cm-menu">
+            <div class="cm-toolbar">
+            @if (count($pending))
+                <div class="cm-strip" wire:poll.10s>
             <strong style="margin-right: 4px">New online orders</strong>
-            @foreach ($pending as $o)
+                    @foreach ($pending as $o)
                 <div class="cm-pend" wire:key="p-{{ $o->id }}">
-                    <span><strong>#{{ substr($o->order_number, -6) }}</strong> · {{ ['delivery' => 'Delivery', 'takeaway' => 'Take Away', 'dine_in' => 'Dine In'][$o->order_type ?? 'delivery'] ?? $o->order_type }} · ₹{{ number_format($o->total, 0) }}</span>
+                    <span><strong>#{{ substr($o->order_number, -4) }}</strong> · {{ ['delivery' => 'Delivery', 'takeaway' => 'Take Away', 'dine_in' => 'Dine In'][$o->order_type ?? 'delivery'] ?? $o->order_type }} · ₹{{ number_format($o->total, 0) }}</span>
                     <button type="button" class="sp-btn sp-btn-amber" style="height: 34px" wire:click="acceptOnline({{ $o->id }})">Accept</button>
                 </div>
-            @endforeach
-        </div>
-    @else
-        <div wire:poll.15s></div>
-    @endif
+                    @endforeach
+                </div>
+            @else
+                <div wire:poll.15s></div>
+            @endif
 
-    <div class="cm-wrap">
-        <section aria-label="Menu" style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
-            <input type="search" class="sp-input" style="height: 48px; font-size: 15px; background: #fff" placeholder="Type dish name or initials… (e.g. pt for Paneer Tikka)" aria-label="Search dishes" wire:model.live.debounce.250ms="search" autofocus autocomplete="off">
-            <div class="cm-tabs" role="tablist" aria-label="Categories">
+            <div class="cm-search">
+                <span aria-hidden="true">🔍</span>
+                <input type="search" placeholder="Search dish or type initials… (pt = Paneer Tikka)" aria-label="Search dishes" wire:model.live.debounce.250ms="search" autofocus autocomplete="off">
+                <span class="cm-count">{{ $menu->count() }} {{ $menu->count() === 1 ? 'dish' : 'dishes' }}{{ $menu->where('is_available', false)->count() ? ' · ' . $menu->where('is_available', false)->count() . ' sold out' : '' }}</span>
+            </div>
+            <div class="cm-catrow" x-data>
+                <button type="button" class="cm-catnav" aria-label="Scroll categories left" x-on:click="$refs.cats.scrollBy({ left: -320, behavior: 'smooth' })">‹</button>
+            <div class="cm-tabs" role="tablist" aria-label="Categories" x-ref="cats">
                 <button type="button" role="tab" class="cm-tab" aria-selected="{{ $category === 'all' ? 'true' : 'false' }}" wire:click="$set('category', 'all')">All</button>
                 <button type="button" role="tab" class="cm-tab" aria-selected="{{ $category === 'bestsellers' ? 'true' : 'false' }}" wire:click="$set('category', 'bestsellers')">Bestsellers</button>
                 @foreach ($cats as $c)
                     <button type="button" role="tab" class="cm-tab" aria-selected="{{ $category === $c->slug ? 'true' : 'false' }}" wire:click="$set('category', '{{ $c->slug }}')" wire:key="cat-{{ $c->slug }}">{{ $c->name }}</button>
                 @endforeach
             </div>
-            <div class="sp-muted" style="margin-top: -4px">{{ $menu->count() }} {{ $menu->count() === 1 ? 'dish' : 'dishes' }}{{ $menu->where('is_available', false)->count() ? ' · ' . $menu->where('is_available', false)->count() . ' sold out' : '' }}</div>
+                <button type="button" class="cm-catnav" aria-label="Scroll categories right" x-on:click="$refs.cats.scrollBy({ left: 320, behavior: 'smooth' })">›</button>
+            </div>
+            </div>{{-- /toolbar --}}
             <div class="cm-grid">
                 @forelse ($menu as $d)
                     @php $q = $qtyByDish[$d->id] ?? 0; @endphp
                     <div class="cm-dish-wrap {{ $q && $d->is_available ? 'has-qty' : '' }}" wire:key="d-{{ $d->id }}">
                     <button type="button" class="cm-dish {{ ! $d->is_available ? 'out' : ($q ? 'in' : '') }}" wire:click="add({{ $d->id }})" @disabled(! $d->is_available) aria-label="Add {{ $d->name }}, ₹{{ number_format($d->price, 0) }}{{ $q ? ', ' . $q . ' in bill' : '' }}">
-                        <span style="font-size: 14px; font-weight: 700; line-height: 1.25">{{ $d->name }}</span>
+                        <span title="{{ $d->name }}" style="font-size: 14px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">{{ $d->name }}</span>
                         @if ($d->hasOptions())<span style="font-size: 11px; font-weight: 800; color: #9A3412">Choose options ›</span>@endif
                         @if ($d->quantity_label)<span style="font-size: 11px; font-weight: 600; color: #8A5A00">{{ $d->quantity_label }}</span>@endif
                         @if (($tw = $d->availability) && ! $tw['now'])<span style="font-size: 11px; font-weight: 700; color: #B45309" title="Website sells this only at these hours">🕐 {{ $tw['label'] }}</span>@endif
