@@ -50,6 +50,12 @@ class OrderController extends Controller
         [$orderItems, $subtotal] = \App\Services\OrderLines::build($validated['items']);
 
         $orderType   = $validated['order_type'] ?? 'delivery';
+        // Only services switched ON in admin can be ordered from the website
+        $services = \App\Models\ReceiptSetting::deliveryStatus()['services'];
+        if (empty($services[$orderType])) {
+            $label = ['delivery' => 'Delivery', 'dine_in' => 'Dine In', 'takeaway' => 'Take Away'][$orderType] ?? $orderType;
+            return response()->json(['success' => false, 'message' => "{$label} is not available right now. Please choose another option."], 422);
+        }
         $deliveryFee = 0;
         $distanceKm  = null;
 

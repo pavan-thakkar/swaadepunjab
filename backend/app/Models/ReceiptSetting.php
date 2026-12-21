@@ -9,6 +9,17 @@ class ReceiptSetting extends Model
     protected $table = 'receipt_settings';
 
     protected $fillable = [
+        'login_phone_enabled',
+        'login_email_enabled',
+        'login_google_enabled',
+        'mail_host',
+        'mail_port',
+        'mail_username',
+        'mail_password',
+        'mail_from_address',
+        'mail_from_name',
+        'dine_in_enabled',
+        'takeaway_enabled',
         'auto_reject_minutes',
         'outlet_latitude',
         'outlet_longitude',
@@ -50,7 +61,7 @@ class ReceiptSetting extends Model
     ];
 
     // Payment secrets are encrypted in the database and never sent anywhere
-    protected $hidden = ['razorpay_key_secret', 'razorpay_webhook_secret'];
+    protected $hidden = ['razorpay_key_secret', 'razorpay_webhook_secret', 'mail_password'];
 
     protected $casts = [
         'razorpay_enabled'        => 'boolean',
@@ -58,7 +69,19 @@ class ReceiptSetting extends Model
         'gst_rate'                => 'float',
         'razorpay_key_secret'     => 'encrypted',
         'razorpay_webhook_secret' => 'encrypted',
+        'mail_password'           => 'encrypted',
     ];
+
+    /** Which login methods customers see on the website. */
+    public static function loginOptions(): array
+    {
+        $s = static::getSettings();
+        return [
+            'phone'  => (bool) ($s->login_phone_enabled ?? true),
+            'email'  => (bool) ($s->login_email_enabled ?? true),
+            'google' => (bool) ($s->login_google_enabled ?? true) && filled(config('services.google.client_id')),
+        ];
+    }
 
     /**
      * Helper to get the single configuration settings instance.
@@ -109,11 +132,16 @@ class ReceiptSetting extends Model
             }
         }
 
+        // Which services the website offers (Admin → Store & Receipt Config → Services on the website)
+        $dineIn = (bool) ($s->dine_in_enabled ?? false);
+        $takeaway = (bool) ($s->takeaway_enabled ?? false);
+        $others = implode(' or ', array_filter([$takeaway ? 'Take Away' : null, $dineIn ? 'Dine In' : null]));
+
         $message = null;
         if (! $available) {
-            $message = $s->delivery_off_message ?: ($reason === 'outside_hours'
-                ? "Delivery is available only {$hoursText}. You can still order Take Away or Dine In."
-                : 'Home delivery is not available right now. You can still order Take Away or Dine In.');
+            $message = $s->delivery_off_message ?: (($reason === 'outside_hours'
+                ? "Delivery is available only {$hoursText}."
+                : 'Home delivery is not available right now.') . ($others ? " You can still order {$others}." : ''));
         }
 
         return [
@@ -121,6 +149,8 @@ class ReceiptSetting extends Model
             'reason'    => $reason,
             'hours'     => $hoursText,
             'message'   => $message,
+            // delivery: show the button (ON in admin); it may still be greyed outside delivery hours
+            'services'  => ['delivery' => (bool) ($s->delivery_enabled ?? true), 'dine_in' => $dineIn, 'takeaway' => $takeaway],
         ];
     }
 }

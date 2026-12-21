@@ -224,15 +224,27 @@ class ReceiptSettingResource extends Resource
                             ->columnSpan(1),
                     ])->columns(3),
 
-                Forms\Components\Section::make('🛵 Delivery Availability')
-                    ->description('Turn home delivery on/off, or allow it only during set hours. Dine In and Take Away always stay open.')
+                Forms\Components\Section::make('🛎️ Services on the website')
+                    ->description('Choose which options customers see under “Service Type” at checkout. Only the ones switched ON are shown. (Counter Mode in admin can still take any type.)')
                     ->schema([
                         Forms\Components\Toggle::make('delivery_enabled')
-                            ->label('Home Delivery is ON')
-                            ->helperText('Switch off to stop all delivery orders right now.')
+                            ->label('🛵 Delivery')
+                            ->helperText('Home delivery. Hours below.')
                             ->default(true)
-                            ->live()
-                            ->columnSpanFull(),
+                            ->live(),
+                        Forms\Components\Toggle::make('takeaway_enabled')
+                            ->label('🛍️ Take Away')
+                            ->helperText('Customer collects from the restaurant.')
+                            ->default(false),
+                        Forms\Components\Toggle::make('dine_in_enabled')
+                            ->label('🍽️ Dine In')
+                            ->helperText('Customer eats at the restaurant.')
+                            ->default(false),
+                    ])->columns(3),
+
+                Forms\Components\Section::make('🛵 Delivery hours')
+                    ->description('Allow delivery only during set hours (when Delivery is ON above).')
+                    ->schema([
                         Forms\Components\Toggle::make('delivery_hours_enabled')
                             ->label('Only deliver during these hours')
                             ->default(false)
@@ -293,6 +305,101 @@ class ReceiptSettingResource extends Resource
                             ->visible(fn (Forms\Get $get) => (bool) $get('loyalty_enabled'))
                     ->dehydrateStateUsing(fn ($state) => filled($state) ? $state : 50), // never save empty into a required column
                     ])->columns(2),
+
+                Forms\Components\Section::make('🔐 Customer Login on the website')
+                    ->description('Choose how customers can log in. Only the options switched ON are shown on the login page.')
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\Toggle::make('login_phone_enabled')
+                            ->label('📱 Mobile number + SMS OTP')
+                            ->helperText('SMS is sent by Firebase (needs the Blaze plan in Firebase).')
+                            ->default(true),
+                        Forms\Components\Toggle::make('login_email_enabled')
+                            ->label('✉️ Email + OTP in mail')
+                            ->helperText('Needs the email account below.')
+                            ->default(true),
+                        Forms\Components\Toggle::make('login_google_enabled')
+                            ->label('🟢 Continue with Google')
+                            ->helperText('One tap with their Google account.')
+                            ->default(true),
+
+                        Forms\Components\Placeholder::make('mail_status')
+                            ->label('Email for login codes — status')
+                            ->content(fn () => \App\Services\OtpMail::configured()
+                                ? new \Illuminate\Support\HtmlString('<span style="color:#15803d;font-weight:700">🟢 Email account saved — press “Send test email” to be sure it works</span>')
+                                : new \Illuminate\Support\HtmlString('<span style="color:#b91c1c;font-weight:700">🔴 Not set up — customers will NOT receive email codes until you fill this in</span>'))
+                            ->columnSpanFull(),
+                        Forms\Components\Placeholder::make('mail_help')
+                            ->hiddenLabel()
+                            ->columnSpanFull()
+                            ->content(new \Illuminate\Support\HtmlString(
+                                '<div style="font-size:13px;line-height:1.7">'
+                                . '<b>Gmail:</b> server <code>smtp.gmail.com</code>, port <code>587</code>. Password = a Google <b>App Password</b> (Google Account → Security → 2-Step Verification ON → App passwords → create one, 16 letters). Your normal Gmail password will not work.<br>'
+                                . '<b>Hostinger email</b> (e.g. info@swaadepunjab.com): server <code>smtp.hostinger.com</code>, port <code>465</code>, password = that mailbox’s password.'
+                                . '</div>'
+                            )),
+                        Forms\Components\TextInput::make('mail_host')
+                            ->label('Mail server')
+                            ->placeholder('smtp.gmail.com')
+                            ->maxLength(150),
+                        Forms\Components\Select::make('mail_port')
+                            ->label('Port')
+                            ->options([587 => '587 (Gmail / TLS)', 465 => '465 (Hostinger / SSL)', 2525 => '2525'])
+                            ->default(587),
+                        Forms\Components\TextInput::make('mail_username')
+                            ->label('Email address (login)')
+                            ->email()
+                            ->placeholder('yourshop@gmail.com')
+                            ->maxLength(150),
+                        Forms\Components\TextInput::make('mail_password')
+                            ->label('App password')
+                            ->password()
+                            ->revealable()
+                            ->autocomplete('new-password')
+                            ->placeholder(fn ($record) => $record && filled($record->getRawOriginal('mail_password')) ? '•••••••• saved — leave empty to keep' : 'Paste the app password')
+                            ->helperText('Stored encrypted. Never shown again after saving.')
+                            ->maxLength(200)
+                            ->dehydrated(fn ($state) => filled($state)),
+                        Forms\Components\TextInput::make('mail_from_address')
+                            ->label('Send from (optional)')
+                            ->email()
+                            ->placeholder('Same as the email address')
+                            ->maxLength(150),
+                        Forms\Components\TextInput::make('mail_from_name')
+                            ->label('Sender name (optional)')
+                            ->placeholder('Swaad E Punjab')
+                            ->maxLength(100),
+                        Forms\Components\Actions::make([
+                            Forms\Components\Actions\Action::make('testMail')
+                                ->label('Send test email')
+                                ->icon('heroicon-o-envelope')
+                                ->color('gray')
+                                ->form([
+                                    Forms\Components\TextInput::make('to')
+                                        ->label('Send the test to')
+                                        ->email()
+                                        ->required()
+                                        ->default(fn () => auth()->user()?->email),
+                                ])
+                                ->action(function (array $data, Forms\Get $get) {
+                                    // Try what is typed in the boxes right now (empty password = use the saved one)
+                                    [$ok, $msg] = \App\Services\OtpMail::test($data['to'], array_filter([
+                                        'host'      => $get('mail_host'),
+                                        'port'      => $get('mail_port'),
+                                        'username'  => $get('mail_username'),
+                                        'password'  => $get('mail_password'),
+                                        'from'      => $get('mail_from_address'),
+                                        'from_name' => $get('mail_from_name'),
+                                    ], fn ($v) => filled($v)));
+                                    \Filament\Notifications\Notification::make()
+                                        ->title($ok ? 'Email works' : 'Email not working')
+                                        ->body($msg)
+                                        ->{$ok ? 'success' : 'danger'}()
+                                        ->persistent()
+                                        ->send();
+                                }),
+                        ])->columnSpanFull(),
+                    ])->columns(3),
 
                 Forms\Components\Section::make('💳 Online Payments (Razorpay)')
                     ->description('Customers pay by UPI, card, wallet or netbanking. An order reaches the kitchen only after Razorpay confirms the payment.')

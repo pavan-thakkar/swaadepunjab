@@ -44,14 +44,28 @@ export default function CheckoutPage() {
 
   const [orderType, setOrderType] = useState<'delivery' | 'dine_in' | 'takeaway'>('delivery');
   const [deliveryStatus, setDeliveryStatus] = useState<{ available: boolean; hours: string | null; message: string | null }>({ available: true, hours: null, message: null });
+  // Which services the admin switched ON (default: only Delivery)
+  const [services, setServices] = useState<{ delivery: boolean; dine_in: boolean; takeaway: boolean }>({ delivery: true, dine_in: false, takeaway: false });
 
   // Delivery ON/OFF + hours from admin (re-checked every minute)
   useEffect(() => {
     const check = () => fetch(`${API}/delivery-status`, { cache: 'no-store' })
       .then(r => r.json())
       .then(d => {
+        const sv = {
+          delivery: d.services ? !!d.services.delivery : true,
+          dine_in: d.services ? !!d.services.dine_in : false,
+          takeaway: d.services ? !!d.services.takeaway : false,
+        };
+        const deliveryOk = sv.delivery && d.available !== false;
+        setServices(sv);
         setDeliveryStatus({ available: d.available !== false, hours: d.hours || null, message: d.message || null });
-        if (d.available === false) setOrderType(t => (t === 'delivery' ? 'takeaway' : t));
+        // Keep the customer's choice if it is still offered; otherwise pick the first one that can be ordered now
+        setOrderType(t => {
+          const ok = (k: 'delivery' | 'dine_in' | 'takeaway') => (k === 'delivery' ? deliveryOk : sv[k]);
+          if (ok(t)) return t;
+          return (['delivery', 'takeaway', 'dine_in'] as const).find(ok) ?? t;
+        });
       })
       .catch(() => {});
     check();
@@ -682,7 +696,9 @@ export default function CheckoutPage() {
 
             <div className="checkout-section">
               <h3 style={{ margin: '0 0 1rem 0' }}>🍽️ Service Type</h3>
-              <div className="segmented" role="group" aria-label="Service type">
+              <div className="segmented" role="group" aria-label="Service type"
+                style={{ gridTemplateColumns: `repeat(${Math.max(1, [services.delivery, services.dine_in, services.takeaway].filter(Boolean).length)}, minmax(0, 1fr))` }}>
+                {services.delivery && (
                 <button 
                   type="button" 
                   className={`payment-option service-type-btn${orderType === 'delivery' ? ' selected' : ''}`}
@@ -695,6 +711,8 @@ export default function CheckoutPage() {
                   <strong>Delivery</strong>
                   {!deliveryStatus.available && <span style={{ fontSize: '0.7rem', fontWeight: 700 }}>Not available now</span>}
                 </button>
+                )}
+                {services.dine_in && (
                 <button 
                   type="button" 
                   className={`payment-option service-type-btn${orderType === 'dine_in' ? ' selected' : ''}`}
@@ -703,6 +721,8 @@ export default function CheckoutPage() {
                   <span style={{ fontSize: '1.5rem' }}>🍽️</span>
                   <strong>Dine In</strong>
                 </button>
+                )}
+                {services.takeaway && (
                 <button 
                   type="button" 
                   className={`payment-option service-type-btn${orderType === 'takeaway' ? ' selected' : ''}`}
@@ -711,13 +731,19 @@ export default function CheckoutPage() {
                   <span style={{ fontSize: '1.5rem' }}>🛍️</span>
                   <strong>Take Away</strong>
                 </button>
+                )}
               </div>
-              {!deliveryStatus.available && deliveryStatus.message && (
+              {!services.delivery && !services.dine_in && !services.takeaway && (
+                <div style={{ marginTop: '12px', padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', color: 'var(--danger)', fontSize: '0.85rem', fontWeight: 600 }}>
+                  Online ordering is closed right now. Please call the restaurant.
+                </div>
+              )}
+              {services.delivery && !deliveryStatus.available && deliveryStatus.message && (
                 <div style={{ marginTop: '12px', padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', color: 'var(--danger)', fontSize: '0.85rem', fontWeight: 600 }}>
                   🛵 {deliveryStatus.message}
                 </div>
               )}
-              {deliveryStatus.available && deliveryStatus.hours && (
+              {services.delivery && deliveryStatus.available && deliveryStatus.hours && (
                 <div style={{ marginTop: '10px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                   🕒 Delivery hours: {deliveryStatus.hours}
                 </div>

@@ -24,9 +24,32 @@ class AuthController extends Controller
         ]);
 
         $identifier = trim($request->identifier);
-        
+        $isEmail = (bool) filter_var($identifier, FILTER_VALIDATE_EMAIL);
+        $debug = (bool) config('services.otp_debug');
+        $options = \App\Models\ReceiptSetting::loginOptions();
+
+        if ($isEmail) {
+            $identifier = strtolower($identifier);
+            if (! $options['email']) {
+                return response()->json(['status' => 'error', 'message' => 'Email login is switched off. Please use another option.'], 422);
+            }
+            if (! $debug && ! \App\Services\OtpMail::configured()) {
+                Log::warning('Email OTP requested but no email account is set up (Admin → Store & Receipt Config → Customer Login).');
+                return response()->json(['status' => 'error', 'message' => 'Email login is not ready yet. Please use your mobile number or Google.'], 503);
+            }
+        } elseif (! $debug) {
+            // Mobile numbers get their SMS through Firebase on the website, not from here
+            return response()->json(['status' => 'error', 'message' => 'Please enter a valid email address.'], 422);
+        }
+
+        // One code every 30 seconds per address
+        $cooldownKey = 'otp_cooldown:' . sha1($identifier);
+        if (\Illuminate\Support\Facades\Cache::has($cooldownKey)) {
+            return response()->json(['status' => 'error', 'message' => 'Please wait 30 seconds before asking for a new code.'], 429);
+        }
+
         // Generate a 6-digit OTP
-        $code = (string) mt_rand(100000, 999999);
+        $code = (string) random_int(100000, 999999);
         $expiresAt = Carbon::now()->addMinutes(10);
 
         // Save or update OTP in the database
@@ -40,28 +63,36 @@ class AuthController extends Controller
             ]
         );
 
-        // Log the OTP for auditing and easy local access
-        Log::info("Swaad E Punjab OTP for {$identifier}: {$code}");
+        // Only write the code itself to the log on a local test setup
+        if ($debug) {
+            Log::info("Swaad E Punjab OTP for {$identifier}: {$code}");
+        }
 
-        // If the identifier is an email, send email
-        $isEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL);
         if ($isEmail) {
             try {
-                Mail::raw("Your Swaad E Punjab verification OTP code is: {$code}. This code is valid for 10 minutes.", function ($message) use ($identifier) {
-                    $message->to($identifier)
-                        ->subject("Verify Your Account - Swaad E Punjab");
-                });
-            } catch (\Exception $e) {
-                Log::error("Failed to send verification email to {$identifier}: " . $e->getMessage());
+                \App\Services\OtpMail::sendCode($identifier, $code);
+            } catch (\Throwable $e) {
+                Log::error("Failed to send login code email to {$identifier}: " . $e->getMessage());
+                if (! $debug) {
+                    DB::table('otp_verifications')->where('identifier', $identifier)->delete();
+                    return response()->json(['status' => 'error', 'message' => 'We could not send the email right now. Please try again or use another login option.'], 502);
+                }
             }
         }
+        \Illuminate\Support\Facades\Cache::put($cooldownKey, 1, now()->addSeconds(30));
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Verification code sent successfully.',
+            'message' => $isEmail ? 'Code sent to your email.' : 'Verification code sent successfully.',
             // Only for local testing: never show the code on the live site
             'otp' => config('services.otp_debug') ? $code : null,
         ]);
+    }
+
+    /** Which login options the website should show (switched in admin). */
+    public function options(): JsonResponse
+    {
+        return response()->json(\App\Models\ReceiptSetting::loginOptions());
     }
 
     /**
@@ -75,6 +106,9 @@ class AuthController extends Controller
         ]);
 
         $identifier = trim($request->identifier);
+        if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            $identifier = strtolower($identifier);
+        }
         $code = trim($request->code);
 
         // Max 5 wrong tries per code, then it must be requested again
@@ -138,6 +172,9 @@ class AuthController extends Controller
             'credential' => 'required|string',
         ]);
 
+        if (! \App\Models\ReceiptSetting::loginOptions()['google'] && ! app()->environment('local')) {
+            return response()->json(['status' => 'error', 'message' => 'Google login is switched off.'], 422);
+        }
         $credential = $request->credential;
 
         // Verify ID Token via Google API
@@ -241,6 +278,9 @@ class AuthController extends Controller
             'id_token' => 'required|string',
         ]);
 
+        if (! \App\Models\ReceiptSetting::loginOptions()['phone']) {
+            return response()->json(['status' => 'error', 'message' => 'Mobile login is switched off.'], 422);
+        }
         $idToken = $request->id_token;
         $firebaseApiKey = env('FIREBASE_API_KEY', 'AIzaSyBSV_slCr9YUXMuZiXqyXeOHd8gFSU_5Sw');
 

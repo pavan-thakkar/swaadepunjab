@@ -67,6 +67,7 @@ sshpass -p "$SSH_PASS" rsync -az --delete \
 sshpass -p "$SSH_PASS" ssh -tt -o StrictHostKeyChecking=no -p $SSH_PORT $SSH_USER@$SSH_HOST \
   "cd /home/u360309011/domains/swaadepunjab.com/public_html/backend && \
    sed -i 's/^APP_ENV=.*/APP_ENV=production/; s/^APP_DEBUG=.*/APP_DEBUG=false/' .env && \
+   sed -i 's/^OTP_DEBUG=.*/OTP_DEBUG=false/' .env && \
    rm -f public/info.php && \
    find public -path public/storage -prune -o -type d -exec chmod 755 {} + && \
    find public -path public/storage -prune -o -type f -exec chmod 644 {} + && \

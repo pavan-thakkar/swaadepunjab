@@ -167,6 +167,7 @@ Route::get('/categories', function () {
 });
 
 // Authentication & OTP routes
+Route::get('/auth/options', [AuthController::class, 'options']);
 Route::post('/otp/send', [AuthController::class, 'sendOtp'])->middleware('throttle:5,1');
 Route::post('/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
 Route::post('/auth/google', [AuthController::class, 'googleLogin'])->middleware('throttle:10,1');
