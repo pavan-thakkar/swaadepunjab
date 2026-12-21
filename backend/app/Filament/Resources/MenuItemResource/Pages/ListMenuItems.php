@@ -19,6 +19,12 @@ class ListMenuItems extends ListRecords
     {
         return [
             Actions\CreateAction::make(),
+            Actions\Action::make('export')
+                ->label('Download Excel')
+                ->icon('heroicon-m-arrow-down-tray')
+                ->color('success')
+                ->url('/admin/menu-export')
+                ->visible(fn () => auth()->user()?->hasRole(['owner', 'manager'])),
             Actions\Action::make('import')
                 ->label('Import Menu')
                 ->icon('heroicon-m-arrow-up-tray')

@@ -10,6 +10,7 @@ Route::get('/', function () {
 // Dedicated large-file menu import (bypasses Livewire memory overhead)
 Route::get('/admin/menu-import', [MenuImportController::class, 'show']);
 Route::post('/admin/menu-import/upload', [MenuImportController::class, 'upload']);
+Route::get('/admin/menu-export', [MenuImportController::class, 'export']);
 
 // Alarm polling endpoint — returns pending order count for admin-custom.js alarm
 Route::get('/admin/alarm/pending-count', function () {

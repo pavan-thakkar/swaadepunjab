@@ -28,6 +28,8 @@ class OtpMail
         $host = $override['host'] ?? $s->mail_host;
         $user = $override['username'] ?? $s->mail_username;
         $pass = filled($override['password'] ?? null) ? $override['password'] : $s->mail_password;
+        // Gmail shows app passwords as "abcd efgh ijkl mnop" — the spaces are not part of it
+        $pass = is_string($pass) ? preg_replace('/\s+/', '', $pass) : $pass;
         $port = (int) ($override['port'] ?? $s->mail_port ?: 587);
         $from = ($override['from'] ?? $s->mail_from_address) ?: $user;
         $name = ($override['from_name'] ?? $s->mail_from_name) ?: ($s->outlet_name ?: 'Swaad E Punjab');

@@ -357,6 +357,14 @@ class MenuImportService
 
         // If a category was provided in the CSV, dynamically create it if it doesn't exist
         if (!empty($originalRawCategory)) {
+            // Same category already exists (e.g. from a downloaded menu file)? Use it.
+            $existing = \App\Models\Category::whereRaw('LOWER(name) = ?', [mb_strtolower($originalRawCategory)])
+                ->orWhere('slug', $originalRawCategory)
+                ->first();
+            if ($existing) {
+                return $existing->slug;
+            }
+
             $slug = \Illuminate\Support\Str::slug($originalRawCategory, '_');
             
             \App\Models\Category::firstOrCreate(

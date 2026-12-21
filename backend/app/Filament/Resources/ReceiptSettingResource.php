@@ -357,8 +357,9 @@ class ReceiptSettingResource extends Resource
                             ->revealable()
                             ->autocomplete('new-password')
                             ->placeholder(fn ($record) => $record && filled($record->getRawOriginal('mail_password')) ? '•••••••• saved — leave empty to keep' : 'Paste the app password')
-                            ->helperText('Stored encrypted. Never shown again after saving.')
+                            ->helperText('Stored encrypted. Never shown again after saving. Spaces are removed automatically.')
                             ->maxLength(200)
+                            ->dehydrateStateUsing(fn ($state) => filled($state) ? preg_replace('/\s+/', '', $state) : $state)
                             ->dehydrated(fn ($state) => filled($state)),
                         Forms\Components\TextInput::make('mail_from_address')
                             ->label('Send from (optional)')
