@@ -121,6 +121,15 @@ class CounterMode extends Page
         $this->lastOrderId = null;
     }
 
+    /** Hold: keep this bill open in its tab (e.g. table still eating) and start a new one. */
+    public function hold(): void
+    {
+        if (! $this->bill) return;
+        $label = $this->billLabel(['orderType' => $this->orderType, 'table' => $this->table, 'customerName' => $this->customerName, 'phone' => $this->phone], count($this->bills));
+        $this->newBill();
+        Notification::make()->title('⏸ Bill held')->body("{$label} is kept in the tabs above — tap it to continue.")->success()->send();
+    }
+
     public function switchBill(string $id): void
     {
         if (! isset($this->bills[$id]) || $id === $this->active) {
@@ -364,8 +373,12 @@ class CounterMode extends Page
         ];
     }
 
-    public function placeOrder(): void
+    /**
+     * Save the bill as an order. $print: 'none' (Save), 'bill' (Save & Print), 'kot' (KOT), 'both' (KOT & Print).
+     */
+    public function placeOrder(string $print = 'both'): void
     {
+        if (! in_array($print, ['none', 'bill', 'kot', 'both'], true)) $print = 'both';
         $p = $this->priced();
         if (! $p['lines']) {
             Notification::make()->title('Add at least one dish')->warning()->send();
@@ -438,8 +451,12 @@ class CounterMode extends Page
         } else {
             $this->makeBill();
         }
-        Notification::make()->title("Order {$order->order_number} placed")->success()->send();
-        $this->dispatch('sp-print', url: route('admin.order.print', ['order' => $order->id, 'type' => 'both']));
+        Notification::make()->title("Order {$order->order_number} saved")
+            ->body(['none' => 'Not printed — use Print again if needed.', 'bill' => 'Printing the bill…', 'kot' => 'Printing the KOT for the kitchen…', 'both' => 'Printing KOT + bill…'][$print])
+            ->success()->send();
+        if ($print !== 'none') {
+            $this->dispatch('sp-print', url: route('admin.order.print', ['order' => $order->id, 'type' => $print]));
+        }
     }
 
     protected function getViewData(): array
