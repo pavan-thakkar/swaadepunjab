@@ -165,6 +165,19 @@ class Order extends Model
         });
 
         // Loyalty points: earn on delivery, give back on cancel
+        // New delivery order → give it to the default delivery boy (Manage Orders can change it)
+        static::created(function (Order $order) {
+            try {
+                if (($order->order_type ?? 'delivery') !== 'delivery' || $order->rider_id) return;
+                $rid = \App\Models\ReceiptSetting::getSettings()->default_rider_id;
+                if ($rid && \App\Models\User::where('id', $rid)->where('role', 'rider')->where('is_active', true)->exists()) {
+                    $order->assignRider((int) $rid);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Default rider assign failed: ' . $e->getMessage());
+            }
+        });
+
         static::updated(function (Order $order) {
             if ($order->wasChanged('status')) {
                 try {

@@ -522,6 +522,17 @@ class ReceiptSettingResource extends Resource
                         ])->columnSpanFull(),
                     ])->columns(3),
 
+                Forms\Components\Section::make('🛵 Default delivery boy')
+                    ->description('New delivery orders (website and counter) are given to this delivery boy automatically. You can change the delivery boy on any order in Manage Orders.')
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\Select::make('default_rider_id')
+                            ->label('Default delivery boy')
+                            ->options(fn () => \App\Models\Order::riderOptions())
+                            ->placeholder('None — choose for each order')
+                            ->helperText('Add delivery boys in Staff Accounts (role “Rider”).'),
+                    ]),
+
                 Forms\Components\Section::make('📱 Shop UPI (for delivery boys)')
                     ->description('When a COD customer wants to pay by UPI at the door, the delivery boy shows a QR of this UPI ID with the exact bill amount filled in.')
                     ->schema([

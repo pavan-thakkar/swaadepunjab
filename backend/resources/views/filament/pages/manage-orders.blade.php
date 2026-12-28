@@ -96,6 +96,15 @@
         .sw-btn.bill { background:#FFF0E6; color:var(--or2); border-color:#FFE0CC; }
         .sw-btn.go { min-height:50px; font-size:16px; padding:0 24px; color:#fff; }
         .sw-btn.green { background:#1BA672; border-color:#1BA672; color:#fff; }
+        .sw-rider-label { display:block; font-size:12px; font-weight:800; color:#7E808C; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+        .sw-select { -webkit-appearance:none; -moz-appearance:none; appearance:none; width:100%; min-height:46px; padding:0 40px 0 14px; border-radius:10px; border:1px solid #D4D5D9; font:inherit; font-weight:800; font-size:14.5px; color:#282C3F; cursor:pointer;
+            background-color:#fff; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23686B78' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+            background-repeat:no-repeat !important; background-position:right 14px center !important; background-size:14px 14px !important; }
+        .sw-select:focus { outline:none; border-color:var(--or2); box-shadow:0 0 0 3px rgba(252,128,25,.15); }
+        .sw-rider-default { margin-top:8px; font-size:12.5px; color:#7E808C; line-height:1.5; }
+        .sw-rider-default b { color:#282C3F; }
+        .sw-rider-default button { border:0; background:none; padding:0; font:inherit; font-weight:800; color:var(--or2); cursor:pointer; }
+        .dark .sw-select { background-color:#1f2937; color:#f3f4f6; border-color:#374151; }
         .sw-btn.red { color:#E23744; border-color:#F8C9CD; }
         .sw-grid { display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:16px; padding:16px 20px 28px; }
         @media (max-width: 1380px) { .sw-grid { grid-template-columns:1fr; } }
@@ -354,12 +363,26 @@
                                     @endif
                                     @if ($sel->status !== 'delivered')
                                         @if ($riders)
-                                            <select class="sw-btn" style="width:100%;margin-top:{{ $sel->rider_name ? '12px' : '0' }};font-weight:700" wire:change="assignRider({{ $sel->id }}, $event.target.value)">
-                                                <option value="">{{ $sel->rider_id ? '— change / remove delivery boy —' : '— choose delivery boy —' }}</option>
+                                            <label class="sw-rider-label" for="rider-{{ $sel->id }}" style="margin-top:{{ $sel->rider_name ? '12px' : '0' }}">{{ $sel->rider_id ? 'Change delivery boy' : 'Give to delivery boy' }}</label>
+                                            <select id="rider-{{ $sel->id }}" class="sw-select" wire:change="assignRider({{ $sel->id }}, $event.target.value)" wire:key="rs{{ $sel->id }}-{{ $sel->rider_id }}">
+                                                <option value="" @selected(! $sel->rider_id)>{{ $sel->rider_id ? 'Remove delivery boy' : 'Choose delivery boy…' }}</option>
                                                 @foreach ($riders as $rid => $rname)
-                                                    <option value="{{ $rid }}" @selected($sel->rider_id == $rid)>{{ $rname }}</option>
+                                                    <option value="{{ $rid }}" @selected($sel->rider_id == $rid)>{{ $rid == $defaultRider ? '⭐ ' : '' }}{{ $rname }}</option>
                                                 @endforeach
                                             </select>
+                                            <div class="sw-rider-default">
+                                                @if ($defaultRider && isset($riders[$defaultRider]))
+                                                    ⭐ Default: <b>{{ \Illuminate\Support\Str::before($riders[$defaultRider], ' · ') }}</b>
+                                                    @if ($sel->rider_id && $sel->rider_id != $defaultRider)
+                                                        · <button type="button" wire:click="setDefaultRider({{ $sel->rider_id }})">make {{ \Illuminate\Support\Str::before($riders[$sel->rider_id] ?? $sel->rider_name, ' · ') }} default</button>
+                                                    @endif
+                                                    · <button type="button" wire:click="setDefaultRider(null)">remove default</button>
+                                                @elseif ($sel->rider_id)
+                                                    <button type="button" wire:click="setDefaultRider({{ $sel->rider_id }})">⭐ Make {{ \Illuminate\Support\Str::before($riders[$sel->rider_id] ?? $sel->rider_name, ' · ') }} the default delivery boy</button>
+                                                @else
+                                                    Tip: pick a delivery boy, then make him the default — new delivery orders will go to him automatically.
+                                                @endif
+                                            </div>
                                         @else
                                             <div style="font-size:13px;color:#7E808C">No delivery boys yet — add one in Staff accounts (role “Delivery Boy”).</div>
                                         @endif

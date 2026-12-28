@@ -141,6 +141,17 @@ class ManageOrders extends Page
         Notification::make()->title($o->rider_name ? "Given to {$o->rider_name} 🛵" : 'Delivery boy removed')->success()->send();
     }
 
+    /** Make this delivery boy the default for new delivery orders (or clear it). */
+    public function setDefaultRider($riderId): void
+    {
+        $rid = $riderId ? (int) $riderId : null;
+        if ($rid && ! \App\Models\User::where('id', $rid)->where('role', 'rider')->exists()) return;
+        \App\Models\ReceiptSetting::getSettings()->update(['default_rider_id' => $rid]);
+        $name = $rid ? \App\Models\User::find($rid)?->name : null;
+        Notification::make()->title($name ? "⭐ {$name} is now the default delivery boy" : 'No default delivery boy')
+            ->body($name ? 'New delivery orders go to him automatically. You can still change it on any order.' : null)->success()->send();
+    }
+
     public function settle(int $id, string $mode): void
     {
         $o = $this->order($id);
@@ -186,6 +197,7 @@ class ManageOrders extends Page
             'catNames' => \App\Models\Category::pluck('name', 'slug')->all(),
             'counts' => $counts, 'list' => $list, 'sel' => $sel, 'history' => $history,
             'riders' => Order::riderOptions(),
+            'defaultRider' => \App\Models\ReceiptSetting::getSettings()->default_rider_id,
             'viewUrl' => fn ($o) => OrderResource::getUrl('view', ['record' => $o]),
             'printUrl' => fn ($o, $t) => route('admin.order.print', ['order' => $o->id, 'type' => $t]),
         ];
