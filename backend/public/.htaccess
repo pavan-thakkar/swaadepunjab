@@ -1,7 +1,7 @@
 # Installable admin app: manifest type, and always check for a new service worker
 AddType application/manifest+json .webmanifest
 <IfModule mod_headers.c>
-    <FilesMatch "^(admin-sw\.js|admin\.webmanifest)$">
+    <FilesMatch "^(admin-sw\.js|admin\.webmanifest|rider\.webmanifest)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>
 </IfModule>

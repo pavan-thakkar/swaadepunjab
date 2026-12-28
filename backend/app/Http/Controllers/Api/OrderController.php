@@ -578,6 +578,23 @@ class OrderController extends Controller
 
         $data = $order->toArray();
         $data['is_owner'] = $isOwner;
+        // Delivery code + rider location: only for the customer who placed the order, only while it is on the way
+        unset($data['delivery_otp'], $data['rider_lat'], $data['rider_lng'], $data['rider_loc_at']);
+        if ($isOwner && $order->status === 'out_for_delivery') {
+            if ($order->needsDeliveryOtp()) {
+                $data['delivery_otp'] = $order->deliveryOtp();
+            }
+            if ($order->rider_lat && $order->rider_lng && $order->rider_loc_at && $order->rider_loc_at->gt(now()->subMinutes(10))) {
+                $km = ($order->latitude && $order->longitude)
+                    ? round(\App\Models\DeliveryFeeSetting::straightKm((float) $order->rider_lat, (float) $order->rider_lng, (float) $order->latitude, (float) $order->longitude), 1)
+                    : null;
+                $data['rider_location'] = [
+                    'lat' => (float) $order->rider_lat, 'lng' => (float) $order->rider_lng,
+                    'seconds_ago' => (int) max(0, now()->diffInSeconds($order->rider_loc_at, true)),
+                    'km' => $km,
+                ];
+            }
+        }
         if ($isOwner && $order->status === 'delivered') {
             $data['rating_url_query'] = 'o=' . urlencode((string) $order->order_number) . '&t=' . $order->ratingToken();
         }

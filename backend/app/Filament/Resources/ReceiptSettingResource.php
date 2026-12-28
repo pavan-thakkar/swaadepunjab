@@ -322,6 +322,16 @@ class ReceiptSettingResource extends Resource
                             ->dehydrateStateUsing(fn ($state) => filled($state) ? $state : 50),
                     ])->columns(2),
 
+                Forms\Components\Section::make('🔐 Delivery code (OTP)')
+                    ->description('When the delivery boy marks an order Delivered, he must type the 4-digit code the customer sees on their tracking page. Stops "delivered" being tapped without reaching the customer.')
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\Toggle::make('delivery_otp_enabled')
+                            ->label('Ask delivery boys for the customer\'s code')
+                            ->helperText('Owner and manager can still mark any order delivered from Manage Orders.')
+                            ->default(true),
+                    ]),
+
                 Forms\Components\Section::make('🛵 Free delivery')
                     ->description('Delivery becomes free when the order is above this amount. The cart shows "Add ₹… more for FREE delivery".')
                     ->collapsible()

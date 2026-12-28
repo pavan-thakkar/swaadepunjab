@@ -1,0 +1,19 @@
+{
+  "id": "/admin/my-deliveries",
+  "name": "Swaad E Punjab Rider",
+  "short_name": "Swaad Rider",
+  "description": "Deliveries for Swaad E Punjab delivery partners.",
+  "lang": "en-IN",
+  "start_url": "/admin/my-deliveries",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1D4ED8",
+  "theme_color": "#1D4ED8",
+  "icons": [
+    { "src": "/admin-app/rider-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/admin-app/rider-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/admin-app/rider-icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/admin-app/rider-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

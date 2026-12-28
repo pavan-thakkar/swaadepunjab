@@ -1,11 +1,12 @@
-{{-- Admin as an installable app ("Swaad Admin"): manifest, icons, service worker, Install button --}}
-<link rel="manifest" href="/admin.webmanifest">
-<meta name="theme-color" content="#2C1A00">
+{{-- Admin as an installable app: "Swaad Admin" for staff, "Swaad Rider" for delivery boys --}}
+@php $spRider = (bool) auth()->user()?->hasRole('rider'); @endphp
+<link rel="manifest" href="{{ $spRider ? '/rider.webmanifest' : '/admin.webmanifest' }}">
+<meta name="theme-color" content="{{ $spRider ? '#1D4ED8' : '#2C1A00' }}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Swaad Admin">
+<meta name="apple-mobile-web-app-title" content="{{ $spRider ? 'Swaad Rider' : 'Swaad Admin' }}">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="/admin-app/admin-apple-icon.png">
+<link rel="apple-touch-icon" href="{{ $spRider ? '/admin-app/rider-apple-icon.png' : '/admin-app/admin-apple-icon.png' }}">
 <style>
   #sp-install { position: fixed; z-index: 60; right: 16px; bottom: 16px; display: none; align-items: center; gap: 10px; padding: 10px 12px 10px 10px; background: #2C1A00; color: #FFF8E7; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3); font-size: 13px; max-width: calc(100vw - 32px); }
   #sp-install.show { display: flex; }

@@ -40,11 +40,84 @@
         .md-cashbar { background: linear-gradient(135deg,#2C1A00,#5A3500); color: #FFF6E0; border-radius: 16px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
         .dark .md-card, .dark .md-btn:not(.go):not(.done), .dark .md-sheet { background: #1f2937; border-color: #374151; color: #f3f4f6; }
         .dark .md-addr, .dark .md-items { color: #e5e7eb; } .dark .md-items { background: #111827; }
+        .md-btn.off { opacity: .5; flex-direction: column; gap: 0; } .md-btn small { font-size: 11px; font-weight: 700; opacity: .8; }
+        .md-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: linear-gradient(135deg,#2C1A00,#5A3500); color: #FFF6E0; border-radius: 16px; padding: 12px 8px; text-align: center; }
+        .md-sum b { display: block; font-size: 18px; font-weight: 900; } .md-sum span { font-size: 11px; font-weight: 700; opacity: .8; }
+        .md-sum .hi b { color: #FCD34D; }
+        .md-sum-note { font-size: 13px; font-weight: 700; color: #8A5A00; text-align: center; margin-top: -6px; }
+        .md-sound { background: #FEF3C7; color: #92400E; border: 1px dashed #F59E0B; border-radius: 12px; padding: 10px 12px; font-weight: 800; text-align: center; cursor: pointer; }
+        .md-sound.on { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; border-style: solid; }
+        .md-loc { background: #EFF6FF; color: #1D4ED8; border-radius: 12px; padding: 8px 12px; font-size: 13.5px; font-weight: 700; text-align: center; }
+        .md-loc.off { background: #FEF2F2; color: #B91C1C; }
+        .md-otp { display: block; margin-top: 12px; background: #FFFBEB; border: 2px solid #FCD34D; border-radius: 14px; padding: 10px 12px; }
+        .md-otp span { display: block; font-weight: 900; font-size: 14px; }
+        .md-otp input { width: 100%; margin: 8px 0 4px; font-size: 28px; font-weight: 900; letter-spacing: .5em; text-align: center; border: 1px solid #E5D9C3; border-radius: 10px; padding: 8px 0 8px .5em; background: #fff; color: #1A0F00; }
+        .md-otp small { color: #8A7A5C; font-size: 12px; }
     </style>
 
-    <div class="md-wrap" wire:poll.20s>
-        @if ($isRider && $cashInHand > 0)
-            <div class="md-cashbar"><span>💵 Cash with you today<br><small style="font-weight:600;opacity:.8">Give this to the counter</small></span><span style="font-size:24px">{{ $m($cashInHand) }}</span></div>
+    {{-- Rider phone: beep + vibrate + notification when a new delivery is given; share location while on the way --}}
+    <script>
+    (function () {
+        if (window.__mdInit) return; window.__mdInit = true;
+        var known = null, ctx = null, watchId = null, lastSent = 0, lastPos = null;
+        function root() { return document.getElementById('md-root'); }
+        function comp() { var r = root(); var el = r && r.closest('[wire\\:id]'); return el && window.Livewire ? window.Livewire.find(el.getAttribute('wire:id')) : null; }
+        function beep() {
+            try {
+                ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+                [0, 0.35, 0.7].forEach(function (t) {
+                    var o = ctx.createOscillator(), g = ctx.createGain();
+                    o.type = 'square'; o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+                    g.gain.setValueAtTime(0.25, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
+                    o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+                });
+            } catch (e) {}
+            try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
+            try { if (window.Notification && Notification.permission === 'granted') new Notification('🛵 New delivery for you', { body: 'Open Swaad to see the address.', icon: '/admin-app/rider-icon-192.png', tag: 'sp-rider' }); } catch (e) {}
+        }
+        document.addEventListener('click', function (e) {
+            var b = e.target && e.target.closest && e.target.closest('#md-sound');
+            if (!b) return;
+            try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (er) {}
+            try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (er) {}
+            window.__mdSoundOn = true; paintSound(); beep();
+        });
+        function paintSound() { var b = document.getElementById('md-sound'); if (b && window.__mdSoundOn) { b.classList.add('on'); b.textContent = '🔔 New-delivery sound is ON — keep this screen open'; } }
+        function send(pos) {
+            lastPos = pos;
+            if (Date.now() - lastSent < 20000) return;
+            var c = comp(); if (!c) return;
+            lastSent = Date.now();
+            c.call('location', pos.coords.latitude, pos.coords.longitude);
+        }
+        function tick() {
+            var r = root(); if (!r || r.dataset.rider !== '1') return;
+            paintSound();
+            var ids = (r.dataset.todo || '').split(',').filter(Boolean);
+            if (known === null) known = ids;
+            else { var fresh = ids.filter(function (i) { return known.indexOf(i) === -1; }); if (fresh.length) beep(); known = ids; }
+            var otw = Number(r.dataset.otw || 0);
+            if (otw > 0 && watchId === null && navigator.geolocation) {
+                watchId = navigator.geolocation.watchPosition(send, function () { var l = document.getElementById('md-loc'); if (l) { l.classList.add('off'); l.textContent = '📍 Location is off — allow location for this app so the customer can see you coming.'; } }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+            } else if (otw === 0 && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+            if (otw > 0 && lastPos && Date.now() - lastSent >= 20000) send(lastPos);
+        }
+        setInterval(tick, 2000);
+    })();
+    </script>
+
+    <div class="md-wrap" id="md-root" @if ($isRider) wire:poll.10s @else wire:poll.20s @endif
+         data-rider="{{ $isRider ? 1 : 0 }}" data-todo="{{ $todo->pluck('id')->join(',') }}" data-otw="{{ $onTheWay }}">
+        @if ($isRider)
+            <div class="md-sound" id="md-sound" role="button" tabindex="0">🔔 Tap here once to turn ON the new-delivery sound</div>
+            <div class="md-sum">
+                <div><b>{{ $summary['delivered'] }}</b><span>Delivered today</span></div>
+                <div class="hi"><b>{{ $m($summary['cash']) }}</b><span>💵 Cash with you</span></div>
+                <div><b>{{ $m($summary['upi']) }}</b><span>📱 Shop UPI</span></div>
+                <div><b>{{ $m($summary['online']) }}</b><span>🌐 Online</span></div>
+            </div>
+            @if ($summary['cash'] > 0)<div class="md-sum-note">Give {{ $m($summary['cash']) }} cash to the counter at the end of your shift.</div>@endif
+            @if ($onTheWay > 0)<div class="md-loc" id="md-loc">📍 Sharing your location with the customer while you deliver…</div>@endif
         @endif
 
         <div class="md-tabs" role="group">
@@ -106,9 +179,16 @@
                     @if ($due > 0)
                         <div class="md-row">
                             <button type="button" class="md-btn cash" wire:click="collected({{ $o->id }}, 'cash')" wire:confirm="Took {{ $m($due) }} cash from the customer?">💵 Cash</button>
-                            <button type="button" class="md-btn" wire:click="showUpi({{ $o->id }})">📱 Shop UPI</button>
-                            <button type="button" class="md-btn online" wire:click="payOnline({{ $o->id }})">🌐 Pay online</button>
+                            <button type="button" class="md-btn{{ $upiReady ? '' : ' off' }}" wire:click="showUpi({{ $o->id }})">📱 Shop UPI @unless ($upiReady)<small>not set up</small>@endunless</button>
+                            <button type="button" class="md-btn online{{ $onlineReady ? '' : ' off' }}" wire:click="payOnline({{ $o->id }})">🌐 Pay online @unless ($onlineReady)<small>not set up</small>@endunless</button>
                         </div>
+                    @endif
+                    @if ($isRider && $o->needsDeliveryOtp() && $otw)
+                        <label class="md-otp">
+                            <span>🔐 Delivery code from the customer</span>
+                            <input type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="• • • •" wire:model="otp.{{ $o->id }}">
+                            <small>The customer sees this 4-digit code on their order tracking page.</small>
+                        </label>
                     @endif
                     <button type="button" class="md-btn big done" style="width:100%;margin-top:10px{{ $due > 0 ? ';opacity:.45' : '' }}" wire:click="delivered({{ $o->id }})">✅ Delivered</button>
                 @else

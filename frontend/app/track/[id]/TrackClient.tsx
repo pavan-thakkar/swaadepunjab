@@ -324,6 +324,31 @@ export default function TrackOrderPage() {
               );
             })()}
 
+            {/* On the way: delivery code + where the rider is */}
+            {order.status === 'out_for_delivery' && (order.delivery_otp || order.rider_location) && (
+              <div className="rider-live">
+                {order.delivery_otp && (
+                  <div className="rider-otp">
+                    <div>
+                      <div className="rider-otp-label">Delivery code</div>
+                      <div className="rider-otp-help">Tell this code to the delivery partner when you get your food.</div>
+                    </div>
+                    <div className="rider-otp-code" aria-label={`Delivery code ${String(order.delivery_otp).split('').join(' ')}`}>{order.delivery_otp}</div>
+                  </div>
+                )}
+                {order.rider_location && (
+                  <div className="rider-where">
+                    <span className="rider-where-icon" aria-hidden>🛵</span>
+                    <div className="rider-where-text">
+                      <b>{order.rider_name ? `${String(order.rider_name).split(' ')[0]} is ` : 'Your rider is '}{order.rider_location.km !== null && order.rider_location.km !== undefined ? (order.rider_location.km < 0.2 ? 'almost there!' : `${order.rider_location.km} km away`) : 'on the way'}</b>
+                      <span>Updated {order.rider_location.seconds_ago < 60 ? 'just now' : `${Math.round(order.rider_location.seconds_ago / 60)} min ago`}</span>
+                    </div>
+                    <a className="rider-where-map" href={`https://www.google.com/maps/search/?api=1&query=${order.rider_location.lat},${order.rider_location.lng}`} target="_blank" rel="noopener noreferrer">See on map</a>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Online order not paid yet: pay now or switch to cash */}
             {awaitingPayment && <PaymentPending order={order} onUpdated={setOrder} />}
 

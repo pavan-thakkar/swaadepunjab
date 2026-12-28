@@ -9,6 +9,7 @@ class ReceiptSetting extends Model
     protected $table = 'receipt_settings';
 
     protected $fillable = [
+        'delivery_otp_enabled',
         'free_delivery_above',
         'google_rating',
         'google_reviews_count',

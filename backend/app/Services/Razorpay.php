@@ -54,6 +54,12 @@ class Razorpay
         return str_starts_with((string) self::keyId(), 'rzp_test_');
     }
 
+    /** Key ID and Key Secret are both saved (needed for door payment links). */
+    public static function hasKeys(): bool
+    {
+        return filled(self::keyId()) && filled(self::secret());
+    }
+
     private static function secret(): ?string
     {
         try {
@@ -368,11 +374,16 @@ class Razorpay
         return [true, '₹' . number_format($amount, 2) . ' refund started (' . $res->json('id') . '). It reaches the customer in 5–7 working days.'];
     }
 
+    /** Why the last Razorpay call failed (shown to staff in plain words). */
+    public static ?string $lastError = null;
+
     private static function request(string $method, string $path, array $body = [], ?string $key = null, ?string $secret = null): ?array
     {
+        self::$lastError = null;
         $secret = $secret ?: self::secret();
         $key = $key ?: self::keyId();
         if (! $secret || ! $key) {
+            self::$lastError = 'Online payments are not set up (Key ID / Key Secret missing in Store & Receipt Config → Online Payments).';
             return null;
         }
         try {
@@ -380,11 +391,16 @@ class Razorpay
             $res = $method === 'post' ? $http->post(self::API . $path, $body) : $http->get(self::API . $path);
             if (! $res->successful()) {
                 Log::warning('Razorpay API error', ['path' => $path, 'status' => $res->status(), 'body' => mb_substr($res->body(), 0, 500)]);
+                $desc = (string) ($res->json('error.description') ?? '');
+                self::$lastError = $res->status() === 401
+                    ? 'Razorpay keys are wrong. Owner: check Key ID and Key Secret in Store & Receipt Config.'
+                    : ($desc !== '' ? 'Razorpay says: ' . $desc : 'Razorpay did not accept the request (error ' . $res->status() . ').');
                 return null;
             }
             return $res->json();
         } catch (\Throwable $e) {
             Log::warning('Razorpay API failed: ' . $e->getMessage());
+            self::$lastError = 'Could not reach Razorpay (internet problem). Try again.';
             return null;
         }
     }

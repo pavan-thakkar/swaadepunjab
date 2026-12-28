@@ -12,6 +12,10 @@ class Order extends Model
         'ready_at',
         'rider_id',
         'rider_name',
+        'delivery_otp',
+        'rider_lat',
+        'rider_lng',
+        'rider_loc_at',
         'rider_assigned_at',
         'picked_up_at',
         'delivered_at',
@@ -110,6 +114,7 @@ class Order extends Model
         'ready_at' => 'datetime',
         'picked_up_at' => 'datetime',
         'delivered_at' => 'datetime',
+        'rider_loc_at' => 'datetime',
         'settle_cash' => 'decimal:2',
         'settle_upi' => 'decimal:2',
         'settle_card' => 'decimal:2',
@@ -253,6 +258,22 @@ class Order extends Model
     }
 
     // ---------------- Settle Bill ----------------
+
+    /** 4-digit code the customer tells the delivery boy (made once, when first needed). */
+    public function deliveryOtp(): string
+    {
+        if (! $this->delivery_otp) {
+            $this->forceFill(['delivery_otp' => (string) random_int(1000, 9999)])->saveQuietly();
+        }
+        return (string) $this->delivery_otp;
+    }
+
+    /** Does the delivery boy need the customer's code to finish this order? */
+    public function needsDeliveryOtp(): bool
+    {
+        return ($this->order_type ?? 'delivery') === 'delivery'
+            && (bool) (\App\Models\ReceiptSetting::getSettings()->delivery_otp_enabled ?? true);
+    }
 
     public const SETTLE_MODES = ['cash' => '💵 Cash', 'upi' => '📱 UPI', 'card' => '💳 Card', 'split' => '➗ Split', 'online' => '🌐 Online'];
 
