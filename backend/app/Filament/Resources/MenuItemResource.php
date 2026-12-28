@@ -90,6 +90,12 @@ class MenuItemResource extends Resource
                     ->default(true),
                 Forms\Components\Toggle::make('is_featured')
                     ->label('Featured on homepage'),
+                Forms\Components\Toggle::make('is_jain')
+                    ->label('🟢 Jain (no onion, garlic, root veg)')
+                    ->helperText('Shows under the "Jain" filter on the website.'),
+                Forms\Components\Toggle::make('is_spicy')
+                    ->label('🌶️ Spicy')
+                    ->helperText('Shows under the "Spicy" filter and a chilli mark on the dish.'),
             ])->columns(2),
 
             \App\Filament\Support\SellingHours::section('dish'),

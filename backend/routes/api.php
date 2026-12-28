@@ -35,7 +35,7 @@ Route::prefix('menu')->group(function () {
     Route::get('/{menuItem}', [MenuController::class, 'show'])->whereNumber('menuItem');
     Route::get('/{menuItem}/pairs', [MenuController::class, 'pairs'])->middleware('throttle:120,1');
     Route::get('/{menuItem}/reviews', [App\Http\Controllers\Api\ReviewController::class, 'index']);
-    Route::post('/{menuItem}/reviews', [App\Http\Controllers\Api\ReviewController::class, 'store']);
+    Route::post('/{menuItem}/reviews', [App\Http\Controllers\Api\ReviewController::class, 'store'])->middleware('throttle:5,1');
 });
 
 // Order routes
@@ -104,6 +104,35 @@ Route::get('/delivery-status', function () {
     return response()->json(App\Models\ReceiptSetting::deliveryStatus());
 });
 
+// Coupons the owner chose to show at checkout (Admin → Coupons → "Show in cart")
+Route::get('/coupons/available', function () {
+    $list = App\Models\Coupon::where('is_active', true)->where('show_in_cart', true)
+        ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+        ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
+        ->where(fn ($q) => $q->whereNull('usage_limit')->orWhereColumn('used_count', '<', 'usage_limit'))
+        ->orderBy('min_order_amount')->limit(6)->get()
+        ->map(fn ($c) => [
+            'code'        => $c->code,
+            'description' => $c->description,
+            'type'        => $c->discount_type,
+            'value'       => (float) $c->discount_value,
+            'max'         => $c->max_discount !== null ? (float) $c->max_discount : null,
+            'min_order'   => (float) $c->min_order_amount,
+        ]);
+    return response()->json(['data' => $list]);
+})->middleware('throttle:60,1');
+
+// Google rating badge on the home page (Admin → Store & Receipt Config)
+Route::get('/google-rating', function () {
+    $s = App\Models\ReceiptSetting::getSettings();
+    $r = (float) ($s->google_rating ?? 0);
+    return response()->json($r > 0 ? ['rating' => $r, 'count' => $s->google_reviews_count, 'url' => $s->google_reviews_url] : ['rating' => null]);
+});
+
+// Refer a friend
+Route::get('/referral', [App\Http\Controllers\Api\ReferralController::class, 'mine'])->middleware('throttle:30,1');
+Route::get('/referral/check/{code}', [App\Http\Controllers\Api\ReferralController::class, 'check'])->middleware('throttle:30,1')->where('code', '[A-Za-z0-9]{4,12}');
+
 // Coupon check at checkout
 Route::post('/coupons/check', [App\Http\Controllers\Api\OrderController::class, 'checkCoupon'])->middleware('throttle:30,1');
 
@@ -152,7 +181,7 @@ Route::get('/delivery-settings', function () {
         'data' => App\Models\DeliveryFeeSetting::orderBy('min_distance_km', 'asc')->get()
     ]);
 });
-Route::post('/calculate-delivery-fee', [OrderController::class, 'calculateFee']);
+Route::post('/calculate-delivery-fee', [OrderController::class, 'calculateFee'])->middleware('throttle:30,1');
 
 // Reviews user history route
 Route::get('/reviews/history', [App\Http\Controllers\Api\ReviewController::class, 'userHistory']);
@@ -174,6 +203,6 @@ Route::post('/auth/google', [AuthController::class, 'googleLogin'])->middleware(
 Route::post('/auth/firebase', [AuthController::class, 'firebaseLogin'])->middleware('throttle:10,1');
 
 // Google Places API proxy routes (keeps API key secure on the server)
-Route::get('/places/autocomplete', [PlacesController::class, 'autocomplete']);
-Route::get('/places/geocode', [PlacesController::class, 'geocode']);
-Route::get('/places/reverse', [PlacesController::class, 'reverse']);
+Route::get('/places/autocomplete', [PlacesController::class, 'autocomplete'])->middleware('throttle:60,1');
+Route::get('/places/geocode', [PlacesController::class, 'geocode'])->middleware('throttle:20,1');
+Route::get('/places/reverse', [PlacesController::class, 'reverse'])->middleware('throttle:30,1');

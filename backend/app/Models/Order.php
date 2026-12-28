@@ -167,6 +167,11 @@ class Order extends Model
                 } catch (\Throwable $e) {
                     \Illuminate\Support\Facades\Log::error('Loyalty update failed: ' . $e->getMessage());
                 }
+                try {
+                    \App\Services\Referral::onStatusChanged($order); // refer-a-friend points
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error('Referral update failed: ' . $e->getMessage());
+                }
                 // Ask for a rating on WhatsApp after delivery (only when a WhatsApp gateway is set up)
                 if ($order->status === 'delivered' && ! $order->rating_link_sent_at && ! $order->order_rating) {
                     try {
@@ -446,6 +451,7 @@ class Order extends Model
         $this->update(['status' => 'cancelled']);
         if ($reason === 'item_finished' && $soldOutMenuItemIds) {
             \App\Models\MenuItem::whereIn('id', $soldOutMenuItemIds)->update(['is_available' => false]);
+            \Illuminate\Support\Facades\Cache::forget(\App\Http\Controllers\Api\MenuController::CACHE_KEY);
         }
     }
 

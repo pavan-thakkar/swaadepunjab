@@ -13,7 +13,12 @@ import Icon from './components/Icon';
 import SplashLoader from './components/SplashLoader';
 import DeliveryScooter from './components/DeliveryScooter';
 import OfferProgress from './components/OfferProgress';
+import OrderAgain from './components/OrderAgain';
+import GoogleRating from './components/GoogleRating';
+import InstallBanner from './components/InstallBanner';
+import ReferralCatcher from './components/ReferralCatcher';
 import { searchMenu } from './lib/search';
+import { cachedMenu, loadMenu, cachedCategories, loadCategories } from './lib/menuStore';
 import { itemPath } from './lib/itemPath';
 import NoPhoto, { LOGO_SRC, logoOnError } from './components/NoPhoto';
 
@@ -50,6 +55,21 @@ const DEFAULT_CATEGORY_LABELS: Record<string, string> = {
   rice_combo:     'Rice Combo',
 };
 
+/** Quick filter chips under the search box. A chip shows only if at least one dish matches. */
+const QUICK_FILTERS: { key: string; label: string; test: (i: MenuItem) => boolean }[] = [
+  { key: 'best',  label: '⭐ Bestsellers', test: i => !!i.is_featured },
+  { key: 'u150',  label: '₹ Under 150',   test: i => Number(i.price) > 0 && Number(i.price) <= 150 },
+  { key: 'combo', label: '🍱 Combos & Meals', test: i => /combo|meal|thali/i.test(`${i.name} ${i.category}`) },
+  { key: 'jain',  label: '🟢 Jain',        test: i => !!i.is_jain },
+  { key: 'spicy', label: '🌶️ Spicy',      test: i => !!i.is_spicy },
+];
+
+/** "Aloo Chur Chur Naan Meal – Choose Your Gravy" → ["Aloo Chur Chur Naan Meal", "Choose Your Gravy"] */
+function splitName(name: string): [string, string] {
+  const m = name.match(/^(.{6,}?)\s+[–—-]\s+(.{3,})$/);
+  return m ? [m[1], m[2]] : [name, ''];
+}
+
 export default function HomePage() {
   const router = useRouter();
   const { dispatch, itemCount, total } = useCart();
@@ -62,6 +82,7 @@ export default function HomePage() {
   const [category, setCategory]   = useState('all');
   const [search, setSearch]       = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [quick, setQuick] = useState('');
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [allPromoSlides, setPromoSlides] = useState<any[]>([]);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -106,11 +127,7 @@ export default function HomePage() {
   const [categoryEmoji, setCategoryEmoji] = useState<Record<string, string>>(DEFAULT_CATEGORY_EMOJI);
   const [categoryLabels, setCategoryLabels] = useState<Record<string, string>>(DEFAULT_CATEGORY_LABELS);
 
-  const fetchCategories = async () => {
-    try {
-      const res = await fetch(`${API}/categories`);
-      const data = await res.json();
-      const list = data.data || [];
+  const applyCategories = (list: any[]) => {
       if (list.length > 0) {
         const dynamicCats = [
           { key: 'all', label: 'All', emoji: '🍽️' },
@@ -135,7 +152,19 @@ export default function HomePage() {
       } else {
         setCategories(DEFAULT_CATEGORIES);
       }
+  };
+
+  const fetchCategories = async () => {
+    // Remembered categories → shown instantly; fresh ones replace them a moment later
+    const remembered = cachedCategories();
+    if (remembered && remembered.length) {
+      applyCategories(remembered);
+      setCatsReady(true);
+    }
+    try {
+      applyCategories(await loadCategories());
     } catch (e) {
+      if (remembered && remembered.length) return; // keep showing the remembered list
       console.error("Error fetching categories:", e);
       setCategories(DEFAULT_CATEGORIES); // offline / server error: show the basic list
     } finally {
@@ -154,10 +183,15 @@ export default function HomePage() {
   };
 
   const fetchAllItems = async () => {
+    // Remembered menu → shown instantly; the fresh one (prices, sold-out) replaces it a moment later
+    const remembered = cachedMenu();
+    if (remembered && remembered.length) {
+      setAllItems(remembered.filter((i: MenuItem) => !isHiddenNow(i)));
+      setItemsReady(true);
+    }
     try {
-      const res = await fetch(`${API}/menu`);
-      const data = await res.json();
-      setAllItems((data.data || []).filter((i: MenuItem) => !isHiddenNow(i))); // dishes hidden outside their selling hours
+      const fresh = await loadMenu();
+      setAllItems(fresh.filter((i: MenuItem) => !isHiddenNow(i))); // dishes hidden outside their selling hours
     } catch (e) {
       console.error(e);
     } finally {
@@ -241,16 +275,24 @@ export default function HomePage() {
     setTimeout(() => setToast(null), 2500);
   };
 
+  // One shared menu download; changing category just filters it (no new download)
+  const pickCategory = (list: MenuItem[], cat: string) =>
+    list.filter((i: MenuItem) => !isHiddenNow(i) && (cat === 'all' || i.category === cat));
+
   const fetchMenu = async (cat: string) => {
     const seq = ++fetchSeq.current;
-    setLoading(true);
+    const remembered = cachedMenu();
+    if (remembered && remembered.length) {
+      setItems(pickCategory(remembered, cat));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      const params = new URLSearchParams();
-      if (cat !== 'all') params.set('category', cat);
-      const res = await fetch(`${API}/menu?${params}`, { cache: 'no-store' });
-      const data = await res.json();
-      if (seq === fetchSeq.current) setItems((data.data || []).filter((i: MenuItem) => !isHiddenNow(i))); // ignore late, older replies
+      const fresh = await loadMenu();
+      if (seq === fetchSeq.current) setItems(pickCategory(fresh, cat)); // ignore late, older replies
     } catch {
+      if (remembered && remembered.length) return; // offline: keep the remembered menu
       if (seq === fetchSeq.current) showToast('Could not load the menu. Please check your internet and try again.', 'error');
     } finally {
       if (seq === fetchSeq.current) setLoading(false);
@@ -364,11 +406,19 @@ export default function HomePage() {
   const featured = items.filter(i => i.is_featured);
   // Search shows every match (bestsellers too). Without search, the full menu skips the
   // bestsellers already shown above; a single category shows all its dishes.
-  const shownItems: MenuItem[] = searchResults ? searchResults : items;
+  const quickDef = QUICK_FILTERS.find(f => f.key === quick);
+  const quickChips = useMemo(() => QUICK_FILTERS.filter(f => allItems.some(f.test)), [allItems]);
+  // A quick filter looks across the whole menu (like search); search + filter work together
+  const quickResults = useMemo(
+    () => (quickDef ? (searchResults || allItems).filter(quickDef.test) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [quick, searchResults, allItems],
+  );
+  const shownItems: MenuItem[] = quickResults ? quickResults : searchResults ? searchResults : items;
 
   // Full menu: dishes grouped by category, in the same order as the admin Categories list
   const menuGroups = useMemo(() => {
-    if (searchResults || category !== 'all') return null;
+    if (searchResults || quickResults || category !== 'all') return null;
     const byCat = new Map<string, MenuItem[]>();
     for (const it of items) {
       if (!byCat.has(it.category)) byCat.set(it.category, []);
@@ -382,11 +432,13 @@ export default function HomePage() {
     }
     byCat.forEach((list, key) => groups.push({ key, label: categoryLabels[key] || key, emoji: '🍽️', items: list })); // any left over
     return groups;
-  }, [items, categories, searchResults, category, categoryLabels]);
+  }, [items, categories, searchResults, quickResults, category, categoryLabels]);
 
   return (
     <div className="page-wrapper">
       {splash !== 'gone' && <SplashLoader hiding={splash === 'hiding'} />}
+      <ReferralCatcher />
+      <InstallBanner />
       <Navbar />
       <CartDrawer />
 
@@ -408,6 +460,7 @@ export default function HomePage() {
           )}
           <span className="status-pill"><span className="veg-mark" />100% Pure Veg</span>
           <span className="status-pill"><Icon name="clock" size={14} />30–45 min</span>
+          <GoogleRating />
         </div>
 
         <div ref={dropdownRef} style={{ position: 'relative', width: '100%' }}>
@@ -470,6 +523,27 @@ export default function HomePage() {
             </ul>
           )}
         </div>
+
+        {quickChips.length > 0 && (
+          <div className="quick-chips" role="group" aria-label="Quick filters">
+            {quickChips.map(f => (
+              <button
+                key={f.key}
+                type="button"
+                className={`quick-chip${quick === f.key ? ' on' : ''}`}
+                aria-pressed={quick === f.key}
+                onClick={() => {
+                  setQuick(q => (q === f.key ? '' : f.key));
+                  setTimeout(() => menuRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <OrderAgain onMessage={(m, t) => showToast(m, t)} />
 
         <div id="offers" style={{ scrollMarginTop: 90 }}>
           <OfferProgress subtotal={total} variant="dark" showWhenEmpty />
@@ -655,7 +729,9 @@ export default function HomePage() {
       <section className="section" ref={menuRef} style={{ paddingTop: 0, scrollMarginTop: 80 }}>
         <div className="section-header">
           <h2 className="section-title">
-            {searchQuery
+            {quickDef
+              ? `${quickDef.label}${searchQuery ? ` · "${searchQuery}"` : ''}`
+              : searchQuery
               ? `Results for "${searchQuery}"`
               : category === 'all'
               ? 'Full Menu'
@@ -664,10 +740,11 @@ export default function HomePage() {
           <span style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
             {shownItems.length} {shownItems.length === 1 ? 'dish' : 'dishes'}
             {searchQuery && <button type="button" className="section-link" onClick={clearSearch}>Clear search</button>}
+            {quickDef && <button type="button" className="section-link" onClick={() => setQuick('')}>Show all</button>}
           </span>
         </div>
 
-        {loading && !searchQuery ? (
+        {loading && !searchQuery && !quickDef ? (
           <div className="menu-grid">
             {[...Array(6)].map((_, i) => (
               <div key={i} className="food-card">
@@ -764,9 +841,12 @@ function FoodCard({ item, onAdd, delay, categoryEmoji, categoryLabels }: { item:
             <span className="veg-badge-dot" />
           </div>
           {item.is_featured && <span className="featured-badge-inline">⭐ Special</span>}
+          {item.is_spicy && <span className="dish-tag spicy" title="Spicy">🌶️</span>}
+          {item.is_jain && <span className="dish-tag jain">Jain</span>}
         </div>
 
-        <div className="food-card-name">{item.name}</div>
+        <div className="food-card-name">{splitName(item.name)[0]}</div>
+        {splitName(item.name)[1] && <div className="food-card-sub">{splitName(item.name)[1]}</div>}
         {item.quantity_label && <div className="qty-label">{item.quantity_label}</div>}
 
         <div className="food-card-price-row">

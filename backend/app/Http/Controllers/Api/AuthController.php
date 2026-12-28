@@ -48,6 +48,23 @@ class AuthController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Please wait 30 seconds before asking for a new code.'], 429);
         }
 
+        // Abuse / bill protection
+        $limiter = \Illuminate\Support\Facades\RateLimiter::class;
+        $perAddress = 'otp_hour:' . sha1($identifier);
+        $perVisitor = 'otp_ip_hour:' . sha1((string) $request->ip());
+        if ($limiter::tooManyAttempts($perAddress, 3)) {
+            return response()->json(['status' => 'error', 'message' => 'Too many codes for this address. Please try again after an hour, or log in with Google.'], 429);
+        }
+        if ($limiter::tooManyAttempts($perVisitor, 15)) {
+            return response()->json(['status' => 'error', 'message' => 'Too many tries from this device. Please try again later.'], 429);
+        }
+        $dayKey = 'otp_mail_day:' . now()->format('Y-m-d');
+        \Illuminate\Support\Facades\Cache::add($dayKey, 0, now()->endOfDay());
+        if ($isEmail && (int) \Illuminate\Support\Facades\Cache::get($dayKey, 0) >= 400) {
+            Log::warning('Email OTP daily cap (400) reached — possible abuse.');
+            return response()->json(['status' => 'error', 'message' => 'Email login is busy right now. Please log in with Google.'], 429);
+        }
+
         // Generate a 6-digit OTP
         $code = (string) random_int(100000, 999999);
         $expiresAt = Carbon::now()->addMinutes(10);
@@ -80,6 +97,11 @@ class AuthController extends Controller
             }
         }
         \Illuminate\Support\Facades\Cache::put($cooldownKey, 1, now()->addSeconds(30));
+        $limiter::hit($perAddress, 3600);
+        $limiter::hit($perVisitor, 3600);
+        if ($isEmail) {
+            \Illuminate\Support\Facades\Cache::increment($dayKey);
+        }
 
         return response()->json([
             'status' => 'success',

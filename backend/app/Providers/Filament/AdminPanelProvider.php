@@ -59,6 +59,9 @@ class AdminPanelProvider extends PanelProvider
             ->maxContentWidth(\Filament\Support\Enums\MaxWidth::Full) // tables use the whole screen on big monitors
             ->navigationGroups(['Live', 'Menu', 'Grow', 'Insights', 'Settings'])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.admin-theme'))
+            // Installable "Swaad Admin" app (phones, tablets, counter computer)
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.app-install'))
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.app-install-button'))
             // "Back" button at the top of create / edit / view pages
             ->renderHook(PanelsRenderHook::PAGE_START, fn (array $scopes) => view('filament.back-button', ['scopes' => $scopes]))
             ->renderHook(PanelsRenderHook::PAGE_START, fn () => view('filament.plan-renewal-banner'))

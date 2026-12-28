@@ -1,5 +1,6 @@
 'use client';
 
+import { loadMenu } from '../lib/menuStore';
 import { useEffect, useState } from 'react';
 import { useCart, MenuItem, isOnNow } from '../context/CartContext';
 import { useOffers, computeOffer, rewardText } from './OfferProgress';
@@ -15,7 +16,7 @@ export default function QuickAdds({ subtotal, dark = true }: { subtotal: number;
 
   useEffect(() => {
     if (menuCache) return;
-    fetch(`${API}/menu`).then(r => r.json()).then(j => { menuCache = Array.isArray(j.data) ? j.data : []; setMenu(menuCache!); }).catch(() => {});
+    loadMenu().then(list => { menuCache = list; setMenu(list); }).catch(() => {});
   }, []);
 
   const { next } = computeOffer(subtotal, offers);

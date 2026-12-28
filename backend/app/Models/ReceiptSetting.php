@@ -9,6 +9,12 @@ class ReceiptSetting extends Model
     protected $table = 'receipt_settings';
 
     protected $fillable = [
+        'free_delivery_above',
+        'google_rating',
+        'google_reviews_count',
+        'google_reviews_url',
+        'referral_enabled',
+        'referral_points',
         'login_phone_enabled',
         'login_email_enabled',
         'login_google_enabled',
@@ -151,6 +157,7 @@ class ReceiptSetting extends Model
             'message'   => $message,
             // delivery: show the button (ON in admin); it may still be greyed outside delivery hours
             'services'  => ['delivery' => (bool) ($s->delivery_enabled ?? true), 'dine_in' => $dineIn, 'takeaway' => $takeaway],
+            'free_above' => (float) ($s->free_delivery_above ?? 0) > 0 ? (float) $s->free_delivery_above : null,
         ];
     }
 }

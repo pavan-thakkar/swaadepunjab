@@ -35,6 +35,15 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
+        // Website menu copy: throw it away whenever the menu changes
+        foreach ([\App\Models\MenuItem::class, \App\Models\Category::class, \App\Models\Customisation::class] as $menuModel) {
+            if (class_exists($menuModel)) {
+                $forget = fn () => \Illuminate\Support\Facades\Cache::forget(\App\Http\Controllers\Api\MenuController::CACHE_KEY);
+                $menuModel::saved($forget);
+                $menuModel::deleted($forget);
+            }
+        }
+
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
             if ($event->user instanceof \App\Models\User) {
                 $event->user->forceFill(['last_login_at' => now()])->saveQuietly();

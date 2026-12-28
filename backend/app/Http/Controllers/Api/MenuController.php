@@ -12,8 +12,24 @@ class MenuController extends Controller
     /**
      * Return all available menu items, optionally filtered by category or search.
      */
+    public const CACHE_KEY = 'api:menu:all:v1';
+
     public function index(Request $request): JsonResponse
     {
+        // Whole menu (what the website asks for): served from a ready copy.
+        // The copy is thrown away the moment a dish, category or customisation is changed in admin (AppServiceProvider),
+        // and anyway after 2 minutes, so sold-out switches show up straight away.
+        if (! $request->filled('category') && ! $request->filled('search') && ! $request->boolean('featured')) {
+            $payload = \Illuminate\Support\Facades\Cache::remember(self::CACHE_KEY, now()->addMinutes(2), function () {
+                $items = MenuItem::available()->menuOrder()->get();
+                return [
+                    'data'       => $items->toArray(),
+                    'categories' => $items->pluck('category')->unique()->values()->all(),
+                ];
+            });
+            return response()->json($payload);
+        }
+
         $query = MenuItem::available();
 
         if ($request->filled('category') && $request->category !== 'all') {

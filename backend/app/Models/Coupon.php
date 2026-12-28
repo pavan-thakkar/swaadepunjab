@@ -8,7 +8,7 @@ class Coupon extends Model
 {
     protected $fillable = [
         'code', 'description', 'discount_type', 'discount_value', 'max_discount', 'min_order_amount',
-        'usage_limit', 'per_customer_limit', 'used_count', 'combine_with_offers', 'starts_at', 'ends_at', 'is_active',
+        'usage_limit', 'per_customer_limit', 'used_count', 'combine_with_offers', 'starts_at', 'ends_at', 'is_active', 'show_in_cart',
     ];
 
     protected $casts = [
@@ -20,6 +20,7 @@ class Coupon extends Model
         'used_count'          => 'integer',
         'combine_with_offers' => 'boolean',
         'is_active'           => 'boolean',
+        'show_in_cart'        => 'boolean',
         'starts_at'           => 'datetime',
         'ends_at'             => 'datetime',
     ];

@@ -88,6 +88,9 @@ class CouponResource extends Resource
                 Forms\Components\DateTimePicker::make('starts_at')->label('Starts (optional)')->seconds(false),
                 Forms\Components\DateTimePicker::make('ends_at')->label('Expires (optional)')->seconds(false)->after('starts_at'),
                 Forms\Components\Toggle::make('is_active')->label('Coupon is ON')->default(true),
+                Forms\Components\Toggle::make('show_in_cart')
+                    ->label('Show in cart')
+                    ->helperText('Customers see this coupon at checkout with a one-tap "Apply" — no need to know the code.'),
                 Forms\Components\Placeholder::make('used_count_display')
                     ->label('Used so far')
                     ->content(fn (?Coupon $record) => ($record?->used_count ?? 0) . ' times')

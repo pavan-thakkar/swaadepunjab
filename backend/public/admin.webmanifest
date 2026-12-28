@@ -1,0 +1,24 @@
+{
+  "id": "/admin",
+  "name": "Swaad E Punjab Admin",
+  "short_name": "Swaad Admin",
+  "description": "Orders, kitchen, counter and menu for Swaad E Punjab staff.",
+  "lang": "en-IN",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#2C1A00",
+  "theme_color": "#2C1A00",
+  "icons": [
+    { "src": "/admin-app/admin-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/admin-app/admin-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/admin-app/admin-icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/admin-app/admin-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Manage Orders", "short_name": "Orders", "url": "/admin/manage-orders", "icons": [{ "src": "/admin-app/admin-icon-192.png", "sizes": "192x192" }] },
+    { "name": "Kitchen Board", "short_name": "Kitchen", "url": "/admin/kitchen", "icons": [{ "src": "/admin-app/admin-icon-192.png", "sizes": "192x192" }] },
+    { "name": "Counter Mode", "short_name": "Counter", "url": "/admin/counter-mode", "icons": [{ "src": "/admin-app/admin-icon-192.png", "sizes": "192x192" }] }
+  ]
+}

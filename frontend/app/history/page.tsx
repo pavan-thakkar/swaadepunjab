@@ -8,6 +8,9 @@ import CartDrawer from '../components/CartDrawer';
 import Link from 'next/link';
 import { LoyaltyCard } from '../components/LoyaltyPoints';
 import MyPlans from '../components/MyPlans';
+import Toast from '../components/Toast';
+import ReferralCard from '../components/ReferralCard';
+import { reorderToCart } from '../components/OrderAgain';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
 
@@ -60,7 +63,9 @@ interface Order {
 }
 
 export default function HistoryPage() {
-  const { userPhone, userEmail, userName, logoutUser, customerToken } = useCart();
+  const { userPhone, userEmail, userName, logoutUser, customerToken, dispatch } = useCart();
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const alertMsg = (msg: string, type: 'success' | 'error' = 'error') => { setToast({ msg, type }); setTimeout(() => setToast(null), 3000); };
   const router = useRouter();
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -222,6 +227,7 @@ export default function HistoryPage() {
     <div className="page-wrapper">
       <Navbar />
       <CartDrawer />
+      {toast && <Toast message={toast.msg} type={toast.type} />}
 
       <div className="history-page" style={{ padding: '2.5rem 2rem', maxWidth: 850, margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -239,6 +245,8 @@ export default function HistoryPage() {
         <MyPlans token={customerToken} />
 
         <LoyaltyCard token={customerToken} />
+
+        <ReferralCard />
 
         {loading && (
           <div style={{ textAlign: 'center', padding: '5rem', color: 'var(--text-muted)' }}>
@@ -386,6 +394,19 @@ export default function HistoryPage() {
                           }}
                         >
                           ⭐ Rate Dishes
+                        </button>
+                      )}
+                      {!['cancelled', 'rejected', 'awaiting_payment', 'payment_failed'].includes(order.status) && (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          style={{ padding: '10px 18px', fontSize: '0.85rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                          onClick={async () => {
+                            const r = await reorderToCart(order as any, dispatch);
+                            alertMsg(r.msg, r.ok ? 'success' : 'error');
+                          }}
+                        >
+                          🔁 Order again
                         </button>
                       )}
                       <Link 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { CartProvider } from "./context/CartContext";
 import BottomNav from './components/BottomNav';
+import AppRegister from './components/AppRegister';
 
 const SITE_DESCRIPTION = "Order authentic Punjabi food — Dal Makhani, Paneer Butter Masala, Sarson da Saag and more. Fast delivery, pure desi flavours!";
 
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CartProvider>
           {children}
           <BottomNav />
+          <AppRegister />
         </CartProvider>
       </body>
     </html>

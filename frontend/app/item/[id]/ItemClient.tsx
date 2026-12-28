@@ -1,5 +1,6 @@
 'use client';
 
+import { loadMenu } from '../../lib/menuStore';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useCart, MenuItem, qtyInCart, hasOptions, isOnNow, isHiddenNow } from '../../context/CartContext';
@@ -152,11 +153,8 @@ export default function ItemDetailPage() {
       } catch {}
       // Fallback (older server): popular dishes from other categories, never variants of this dish
       try {
-        const res = await fetch(`${API}/menu`);
-        if (!res.ok) return;
-        const json = await res.json();
+        const all: MenuItem[] = await loadMenu();
         const base = (n: string) => n.toLowerCase().split(/\s+(?:with|and|\+)\s+|[,(]/)[0].trim();
-        const all: MenuItem[] = json.data || [];
         setSuggestions(all
           .filter(i => i.id !== item.id && i.is_available && !isHiddenNow(i) && !inCart.includes(i.id) && i.category !== item.category && base(i.name) !== base(item.name))
           .slice(0, 4));

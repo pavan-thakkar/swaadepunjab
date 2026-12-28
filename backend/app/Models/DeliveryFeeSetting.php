@@ -77,7 +77,8 @@ class DeliveryFeeSetting extends Model
         $fallbackFee = (float) $settings->delivery_fallback_fee;
         $hasPin = $latitude !== null && $longitude !== null && ($latitude != 0 || $longitude != 0);
 
-        $finish = function (float $km) use ($maxDistance, $subtotal, $fallbackFee): array {
+        $freeAbove = (float) ($settings->free_delivery_above ?? 0);
+        $finish = function (float $km) use ($maxDistance, $subtotal, $fallbackFee, $freeAbove): array {
             if ($km > $maxDistance) {
                 $max = rtrim(rtrim(number_format($maxDistance, 1), '0'), '.');
                 return [
@@ -87,6 +88,9 @@ class DeliveryFeeSetting extends Model
                 ];
             }
             $fee = self::getFeeForDistance($km, $subtotal) ?? $fallbackFee;
+            if ($freeAbove > 0 && $subtotal >= $freeAbove) {
+                $fee = 0; // Admin: "Free delivery on orders above ₹…"
+            }
             return ['distance_km' => round($km, 2), 'fee' => round($fee, 2), 'error' => null];
         };
 
@@ -95,15 +99,26 @@ class DeliveryFeeSetting extends Model
         if (! empty($apiKey)) {
             try {
                 $origin = $area['lat'] . ',' . $area['lng'];
-                $destination = $hasPin ? ($latitude . ',' . $longitude) : ($deliveryAddress . ', ' . $city);
-                $res = \Illuminate\Support\Facades\Http::timeout(5)->get('https://maps.googleapis.com/maps/api/distancematrix/json', [
-                    'origins' => $origin, 'destinations' => $destination, 'key' => $apiKey,
-                ]);
-                $meters = $res->json('rows.0.elements.0.distance.value');
+                // ~10 m precision for pins, so the same spot is measured once (bill protection)
+                $destination = $hasPin
+                    ? (round((float) $latitude, 4) . ',' . round((float) $longitude, 4))
+                    : mb_substr(trim($deliveryAddress . ', ' . $city), 0, 250);
+                $cacheKey = 'gdist:' . sha1($origin . '|' . mb_strtolower($destination));
+                $meters = \Illuminate\Support\Facades\Cache::get($cacheKey);
+                if ($meters === null && \App\Support\GoogleBudget::allow('distance')) {
+                    $res = \Illuminate\Support\Facades\Http::timeout(5)->get('https://maps.googleapis.com/maps/api/distancematrix/json', [
+                        'origins' => $origin, 'destinations' => $destination, 'key' => $apiKey,
+                    ]);
+                    $meters = $res->json('rows.0.elements.0.distance.value');
+                    if ($meters !== null) {
+                        \Illuminate\Support\Facades\Cache::put($cacheKey, $meters, now()->addDays(7));
+                    } else {
+                        \Illuminate\Support\Facades\Log::warning('Google Distance Matrix gave no distance: ' . ($res->json('rows.0.elements.0.status') ?? $res->json('status') ?? 'unknown') . ' — using straight-line distance');
+                    }
+                }
                 if ($meters !== null) {
                     return $finish($meters / 1000);
                 }
-                \Illuminate\Support\Facades\Log::warning('Google Distance Matrix gave no distance: ' . ($res->json('rows.0.elements.0.status') ?? $res->json('status') ?? 'unknown') . ' — using straight-line distance');
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Google Distance Matrix failed: ' . $e->getMessage() . ' — using straight-line distance');
             }
@@ -115,6 +130,6 @@ class DeliveryFeeSetting extends Model
         }
 
         // 3) No pin and no Google: we cannot measure — charge the fallback fee, don't block the customer
-        return ['distance_km' => null, 'fee' => $fallbackFee, 'error' => null];
+        return ['distance_km' => null, 'fee' => ($freeAbove > 0 && $subtotal >= $freeAbove) ? 0 : $fallbackFee, 'error' => null];
     }
 }

@@ -40,6 +40,8 @@ return [
     ],
 
     // Show email OTP codes on screen (local testing only — keep false on the live site)
+    'google_maps' => ['key' => env('GOOGLE_MAPS_API_KEY')],
+
     'otp_debug' => (bool) env('OTP_DEBUG', false),
 
 ];

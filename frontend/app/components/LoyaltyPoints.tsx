@@ -57,7 +57,7 @@ export function LoyaltyCard({ token }: { token: string | null }) {
   const [open, setOpen] = useState(false);
   if (!settings?.enabled || balance === null) return null;
 
-  const TYPE: Record<string, string> = { earn: 'Earned', redeem: 'Used', refund: 'Returned', reverse: 'Removed', adjust: 'Bonus / adjustment' };
+  const TYPE: Record<string, string> = { earn: 'Earned', redeem: 'Used', refund: 'Returned', reverse: 'Removed', adjust: 'Bonus / adjustment', referral: 'Refer a friend' };
 
   return (
     <div id="points" className="tracking-card" style={{ scrollMarginTop: 90, marginBottom: '1.5rem', background: 'linear-gradient(135deg, rgba(230,168,23,0.15), rgba(230,168,23,0.03))', border: '1px solid var(--primary)' }}>

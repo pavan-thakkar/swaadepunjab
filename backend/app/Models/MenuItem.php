@@ -26,6 +26,8 @@ class MenuItem extends Model
         'available_from',
         'available_until',
         'outside_hours',
+        'is_jain',
+        'is_spicy',
     ];
 
     // Pretty web address: /item/paneer-tikka instead of /item/548
@@ -55,6 +57,8 @@ class MenuItem extends Model
         'customisation_ids' => 'array',
         'pairs_with'    => 'array',
         'time_limited'  => 'boolean',
+        'is_jain'       => 'boolean',
+        'is_spicy'      => 'boolean',
     ];
 
     /** Categories by slug, loaded once per request (for selling hours set on a category). */

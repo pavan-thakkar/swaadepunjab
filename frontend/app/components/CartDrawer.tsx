@@ -1,5 +1,8 @@
 'use client';
 
+import { loadMenu } from '../lib/menuStore';
+import FreeDeliveryBar from './FreeDeliveryBar';
+import CompleteMeal from './CompleteMeal';
 import { useCart, firstImageUrl } from '../context/CartContext';
 import { useEffect, useState } from 'react';
 import { CartOptionSheet } from './OptionSheet';
@@ -89,14 +92,13 @@ export default function CartDrawer() {
   useEffect(() => {
     if (!needsPhotos) return;
     let alive = true;
-    fetch(`${API}/menu`)
-      .then(r => r.json())
-      .then(d => {
+    loadMenu()
+      .then(list => {
         if (!alive) return;
         setFetched(true);
         const map: Record<number, string> = {};
         const lab: Record<number, string> = {};
-        (d.data || []).forEach((m: any) => { const u = firstImageUrl(m.image); if (u) map[m.id] = u; if (m.quantity_label) lab[m.id] = m.quantity_label; });
+        (list as any[]).forEach((m: any) => { const u = firstImageUrl(m.image); if (u) map[m.id] = u; if (m.quantity_label) lab[m.id] = m.quantity_label; });
         setPhotos(p => ({ ...map, ...p }));
         setLabels(l => ({ ...lab, ...l }));
       })
@@ -200,10 +202,12 @@ export default function CartDrawer() {
                   </div>
                 ))
               )}
+              {state.items.length > 0 && <CompleteMeal />}
             </div>
 
             {state.items.length > 0 && (
               <div className="cart-footer">
+                <FreeDeliveryBar subtotal={total} compact />
                 <OfferProgress subtotal={total} compact />
                 <div className="cart-totals">
                   <div className="cart-total-row"><span>Subtotal</span><span>₹{total.toFixed(0)}</span></div>

@@ -10,6 +10,9 @@ import Link from 'next/link';
 import OfferProgress, { useOffers, computeOffer } from '../components/OfferProgress';
 import { useLoyalty, pointsToEarn, redeemable } from '../components/LoyaltyPoints';
 import QuickAdds from '../components/QuickAdds';
+import FreeDeliveryBar from '../components/FreeDeliveryBar';
+import CompleteMeal from '../components/CompleteMeal';
+import CouponList from '../components/CouponList';
 import { useGst, calcGst, gstLabel, money } from '../lib/gst';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
@@ -131,7 +134,7 @@ export default function CheckoutPage() {
     }, 1000);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [form.delivery_address, form.city, form.apartment_no, form.apartment_name, orderType, coordinates]);
+  }, [form.delivery_address, form.city, form.apartment_no, form.apartment_name, orderType, coordinates, total]); // total: free delivery above ₹…
   const [locating, setLocating] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -354,6 +357,34 @@ export default function CheckoutPage() {
       }
     }
   }, [userPhone, userEmail, userName]);
+
+  // Saved addresses (Home / Office), remembered on this phone
+  const [savedAddrs, setSavedAddrs] = useState<Record<string, any>>({});
+  useEffect(() => {
+    try {
+      let all = JSON.parse(localStorage.getItem('swaad_addresses') || 'null');
+      if (!all || typeof all !== 'object') {
+        const one = JSON.parse(localStorage.getItem('swaad_user_address') || 'null');
+        all = one && one.delivery_address ? { [one.address_type || 'Home']: one } : {};
+      }
+      setSavedAddrs(all);
+    } catch {}
+  }, []);
+  const pickSavedAddress = (type: string) => {
+    const a = savedAddrs[type];
+    if (!a) return;
+    setForm(prev => ({
+      ...prev,
+      delivery_address: a.delivery_address || '',
+      apartment_no: a.apartment_no || '',
+      apartment_name: a.apartment_name || '',
+      city: a.city || prev.city,
+      state: a.state || prev.state,
+      pincode: a.pincode || '',
+      address_type: type as any,
+    }));
+    if (a.coordinates) setCoordinates(a.coordinates);
+  };
 
   const activeDeliveryFee = orderType === 'delivery' ? (customDeliveryFee !== null ? customDeliveryFee : deliveryFee) : 0;
   const offers = useOffers();
@@ -597,6 +628,7 @@ export default function CheckoutPage() {
           longitude: orderType === 'delivery' && coordinates ? coordinates.lng : null,
           items: state.items.map(i => ({ menu_item_id: i.menu_item_id, quantity: i.quantity, options: (i.options || []).map(o => ({ group: o.group, choice: o.choice })) })),
           coupon_code: coupon?.code || null,
+          referral_code: (() => { try { const r = JSON.parse(localStorage.getItem('swaad_ref') || 'null'); return r && Date.now() - r.at < 30 * 86400000 ? r.code : null; } catch { return null; } })(),
           redeem_points: usePoints ? pointsOption.points : 0,
           order_type: orderType,
           table_number: null,
@@ -795,6 +827,21 @@ export default function CheckoutPage() {
                   </button>
                 </div>
 
+                {Object.keys(savedAddrs).length > 0 && (
+                  <div className="saved-addr-row" role="group" aria-label="Saved addresses">
+                    {Object.keys(savedAddrs).map(type => {
+                      const a = savedAddrs[type];
+                      const active = form.delivery_address === a.delivery_address && (form.apartment_no || '') === (a.apartment_no || '');
+                      return (
+                        <button key={type} type="button" className={`saved-addr${active ? ' on' : ''}`} onClick={() => pickSavedAddress(type)}>
+                          <span className="saved-addr-type">{type === 'Office' ? '🏢' : '🏠'} {type}</span>
+                          <span className="saved-addr-line">{[a.apartment_no, a.apartment_name || a.delivery_address].filter(Boolean).join(', ')}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {form.delivery_address ? (
                   <div style={{
                     padding: '16px',
@@ -952,8 +999,10 @@ export default function CheckoutPage() {
                   <span className="summary-price" style={{ fontWeight: 800 }}>FREE</span>
                 </div>
               )}
+              {orderType === 'delivery' && <div style={{ marginTop: '12px' }}><FreeDeliveryBar subtotal={total} /></div>}
               <div style={{ marginTop: '12px' }}><OfferProgress subtotal={total} variant="dark" disabledReason={offerBlocked ? `Offers don't apply with coupon ${coupon?.code}.` : null} /></div>
               {!offerBlocked && <QuickAdds subtotal={total} />}
+              <CompleteMeal />
 
               {/* Coupon code */}
               <div style={{ marginTop: '6px' }}>
@@ -984,6 +1033,7 @@ export default function CheckoutPage() {
                       </button>
                     </div>
                     {couponError && <div style={{ color: 'var(--danger)', fontSize: '0.8rem', fontWeight: 600, marginTop: 6 }}>⚠️ {couponError}</div>}
+                    <CouponList subtotal={total} busy={couponLoading} onApply={code => { setCouponInput(code); applyCoupon(code); }} />
                   </>
                 )}
               </div>
@@ -1390,7 +1440,13 @@ export default function CheckoutPage() {
                       pincode: form.pincode,
                       coordinates: coordinates
                     };
-                    localStorage.setItem('swaad_user_address', JSON.stringify(addressObject));
+                    const typedAddress = { ...addressObject, address_type: form.address_type || 'Home' };
+                    try {
+                      const all = { ...savedAddrs, [typedAddress.address_type]: typedAddress };
+                      localStorage.setItem('swaad_addresses', JSON.stringify(all));
+                      setSavedAddrs(all);
+                    } catch {}
+                    if (form.is_default !== false) localStorage.setItem('swaad_user_address', JSON.stringify(typedAddress));
 
                     updateDeliveryDistanceAndFee(fullAddress, form.city);
                   }}

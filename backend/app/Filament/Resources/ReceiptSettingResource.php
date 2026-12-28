@@ -306,6 +306,50 @@ class ReceiptSettingResource extends Resource
                     ->dehydrateStateUsing(fn ($state) => filled($state) ? $state : 50), // never save empty into a required column
                     ])->columns(2),
 
+                Forms\Components\Section::make('🤝 Refer a friend')
+                    ->description('Customers share their own link. When a NEW customer\'s first order is delivered, both get these points. Needs Loyalty Points ON.')
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\Toggle::make('referral_enabled')
+                            ->label('Refer a friend is ON')
+                            ->helperText(fn (Forms\Get $get) => $get('loyalty_enabled') ? 'Customers see "Refer a friend" in My Orders → Points.' : '⚠️ Turn Loyalty Points ON first.')
+                            ->live(),
+                        Forms\Components\TextInput::make('referral_points')
+                            ->label('Points for each person')
+                            ->numeric()->integer()->minValue(0)->maxValue(10000)->default(50)->suffix('points')
+                            ->helperText('Both the customer who shares and the new friend get this.')
+                            ->visible(fn (Forms\Get $get) => (bool) $get('referral_enabled'))
+                            ->dehydrateStateUsing(fn ($state) => filled($state) ? $state : 50),
+                    ])->columns(2),
+
+                Forms\Components\Section::make('🛵 Free delivery')
+                    ->description('Delivery becomes free when the order is above this amount. The cart shows "Add ₹… more for FREE delivery".')
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\TextInput::make('free_delivery_above')
+                            ->label('Free delivery on orders above')
+                            ->numeric()->minValue(0)->prefix('₹')
+                            ->placeholder('e.g. 299 — leave empty for no free delivery')
+                            ->helperText('Empty or 0 = no free delivery (normal distance fee).'),
+                    ])->columns(2),
+
+                Forms\Components\Section::make('⭐ Google rating on the website')
+                    ->description('Shows "⭐ 4.6 on Google (230 reviews)" on the home page. Copy the numbers from your Google Business profile.')
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\TextInput::make('google_rating')
+                            ->label('Google rating')
+                            ->numeric()->minValue(1)->maxValue(5)->step(0.1)->placeholder('e.g. 4.6')
+                            ->helperText('Empty = badge hidden.'),
+                        Forms\Components\TextInput::make('google_reviews_count')
+                            ->label('Number of reviews')
+                            ->numeric()->integer()->minValue(0)->placeholder('e.g. 230'),
+                        Forms\Components\TextInput::make('google_reviews_url')
+                            ->label('Link to your Google reviews (optional)')
+                            ->url()->maxLength(500)->placeholder('https://g.page/r/…')
+                            ->columnSpanFull(),
+                    ])->columns(2),
+
                 Forms\Components\Section::make('🔐 Customer Login on the website')
                     ->description('Choose how customers can log in. Only the options switched ON are shown on the login page.')
                     ->collapsible()

@@ -21,6 +21,7 @@ class OrderController extends Controller
             'customer_email'       => 'nullable|email',
             'customer_phone'       => 'required|string|max:20',
             'order_type'           => 'nullable|string|in:delivery,dine_in,takeaway',
+            'referral_code'        => 'nullable|string|max:12',
             'table_number'         => 'nullable|string|max:50',
             'pickup_time'          => 'nullable|string|max:100',
             'delivery_address'     => 'required_if:order_type,delivery|nullable|string',
@@ -167,6 +168,7 @@ class OrderController extends Controller
 
         $order->items()->createMany($orderItems);
         $pricing['coupon']?->increment('used_count');
+        \App\Services\Referral::attach($order, $validated['referral_code'] ?? null); // friend invited with a link
 
         $payment = null;
         if ($payOnline) {

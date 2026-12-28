@@ -71,7 +71,7 @@ class LoyaltyTransactionResource extends Resource
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('type')->badge()
                     ->formatStateUsing(fn ($state) => match ($state) {
-                        'earn' => 'Earned', 'redeem' => 'Used', 'refund' => 'Returned', 'reverse' => 'Removed', 'adjust' => 'Manual', default => $state,
+                        'earn' => 'Earned', 'redeem' => 'Used', 'refund' => 'Returned', 'reverse' => 'Removed', 'adjust' => 'Manual', 'referral' => 'Refer a friend', default => $state,
                     })
                     ->color(fn ($state) => match ($state) {
                         'earn', 'refund' => 'success', 'redeem', 'reverse' => 'danger', default => 'gray',
@@ -83,7 +83,7 @@ class LoyaltyTransactionResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('type')->options([
-                    'earn' => 'Earned', 'redeem' => 'Used', 'refund' => 'Returned', 'reverse' => 'Removed', 'adjust' => 'Manual',
+                    'earn' => 'Earned', 'redeem' => 'Used', 'refund' => 'Returned', 'reverse' => 'Removed', 'adjust' => 'Manual', 'referral' => 'Refer a friend',
                 ]),
             ])
             ->actions([])

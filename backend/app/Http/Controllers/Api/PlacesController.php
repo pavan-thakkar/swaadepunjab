@@ -3,71 +3,106 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Support\GoogleBudget;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
+/**
+ * Google Places proxy (keeps the key on the server).
+ * Bill protection: same question → answered from memory (cache); per-visitor limits on the routes;
+ * and a daily cap for the whole site (GoogleBudget).
+ */
 class PlacesController extends Controller
 {
-    private string $apiKey = 'AIzaSyAPYRCJO5CNfxInjk-CHgmqI2J8ibhbCns';
-
-    /**
-     * Autocomplete address suggestions using Google Places API.
-     */
+    /** Address suggestions while the customer types. */
     public function autocomplete(Request $request): JsonResponse
     {
-        $query = $request->query('query', '');
-        if (strlen(trim($query)) < 2) {
+        $query = mb_substr(trim((string) $request->query('query', '')), 0, 120);
+        if (mb_strlen($query) < 3) {
             return response()->json(['predictions' => []]);
         }
 
-        $response = Http::get('https://maps.googleapis.com/maps/api/place/autocomplete/json', [
+        $cacheKey = 'places:ac:' . sha1(mb_strtolower(preg_replace('/\s+/', ' ', $query)));
+        if ($hit = Cache::get($cacheKey)) {
+            return response()->json($hit);
+        }
+        if (! GoogleBudget::allow('autocomplete')) {
+            return response()->json(['status' => 'OVER_DAILY_LIMIT', 'predictions' => []]);
+        }
+
+        $data = Http::timeout(6)->get('https://maps.googleapis.com/maps/api/place/autocomplete/json', [
             'input'      => $query,
             'components' => 'country:in',
             'language'   => 'en',
-            'key'        => $this->apiKey,
-        ]);
+            'key'        => GoogleBudget::key(),
+        ])->json() ?? [];
 
-        return response()->json($response->json());
+        if (($data['status'] ?? '') === 'OK' || ($data['status'] ?? '') === 'ZERO_RESULTS') {
+            Cache::put($cacheKey, $data, now()->addHour());
+        }
+        return response()->json($data);
     }
 
-    /**
-     * Geocode a place_id to get its lat/lng and address components.
-     */
+    /** place_id → lat/lng + address parts. */
     public function geocode(Request $request): JsonResponse
     {
-        $placeId = $request->query('place_id', '');
-        if (!$placeId) {
+        $placeId = trim((string) $request->query('place_id', ''));
+        if ($placeId === '' || strlen($placeId) > 300 || ! preg_match('/^[A-Za-z0-9_\-]+$/', $placeId)) {
             return response()->json(['status' => 'INVALID_REQUEST', 'results' => []]);
         }
 
-        $response = Http::get('https://maps.googleapis.com/maps/api/geocode/json', [
+        $cacheKey = 'places:geo:' . sha1($placeId);
+        if ($hit = Cache::get($cacheKey)) {
+            return response()->json($hit);
+        }
+        if (! GoogleBudget::allow('geocode')) {
+            return response()->json(['status' => 'OVER_DAILY_LIMIT', 'results' => []]);
+        }
+
+        $data = Http::timeout(6)->get('https://maps.googleapis.com/maps/api/geocode/json', [
             'place_id' => $placeId,
             'language' => 'en',
-            'key'      => $this->apiKey,
-        ]);
+            'key'      => GoogleBudget::key(),
+        ])->json() ?? [];
 
-        return response()->json($response->json());
+        if (($data['status'] ?? '') === 'OK') {
+            Cache::put($cacheKey, $data, now()->addDays(7));
+        }
+        return response()->json($data);
     }
 
-    /**
-     * Reverse geocode lat/lng to get a human-readable address.
-     */
+    /** Map pin (lat/lng) → readable address. */
     public function reverse(Request $request): JsonResponse
     {
-        $lat = $request->query('lat', '');
-        $lng = $request->query('lng', '');
-        if (!$lat || !$lng) {
+        $lat = $request->query('lat');
+        $lng = $request->query('lng');
+        if (! is_numeric($lat) || ! is_numeric($lng) || abs((float) $lat) > 90 || abs((float) $lng) > 180) {
             return response()->json(['status' => 'INVALID_REQUEST', 'results' => []]);
         }
+        // ~10 m precision: nearby pins share one answer
+        $lat = round((float) $lat, 4);
+        $lng = round((float) $lng, 4);
 
-        $response = Http::get('https://maps.googleapis.com/maps/api/geocode/json', [
+        $cacheKey = "places:rev:{$lat},{$lng}";
+        if ($hit = Cache::get($cacheKey)) {
+            return response()->json($hit);
+        }
+        if (! GoogleBudget::allow('reverse')) {
+            return response()->json(['status' => 'OVER_DAILY_LIMIT', 'results' => []]);
+        }
+
+        $data = Http::timeout(6)->get('https://maps.googleapis.com/maps/api/geocode/json', [
             'latlng'   => "{$lat},{$lng}",
             'language' => 'en',
             'region'   => 'IN',
-            'key'      => $this->apiKey,
-        ]);
+            'key'      => GoogleBudget::key(),
+        ])->json() ?? [];
 
-        return response()->json($response->json());
+        if (($data['status'] ?? '') === 'OK') {
+            Cache::put($cacheKey, $data, now()->addDays(7));
+        }
+        return response()->json($data);
     }
 }

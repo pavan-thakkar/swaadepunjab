@@ -99,6 +99,13 @@ sshpass -p "$SSH_PASS" ssh -o StrictHostKeyChecking=no -p $SSH_PORT $SSH_USER@$S
 
 # Write .htaccess after rsync (rsync may overwrite it)
 sshpass -p "$SSH_PASS" ssh -o StrictHostKeyChecking=no -p $SSH_PORT $SSH_USER@$SSH_HOST 'cat > /home/u360309011/domains/swaadepunjab.com/public_html/.htaccess << '"'"'HTA'"'"'
+# Installable app: correct type for the app manifest, and always check for a new service worker
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+  <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /

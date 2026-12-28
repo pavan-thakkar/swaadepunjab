@@ -26,6 +26,8 @@ export interface ChosenOption {
 
 export interface MenuItem {
   id: number;
+  is_jain?: boolean;
+  is_spicy?: boolean;
   name: string;
   slug?: string; // pretty web name, e.g. "paneer-tikka"
   description: string;
@@ -131,6 +133,7 @@ type CartAction =
   | { type: 'CLOSE_PICKER' }
   | { type: 'CLEAR' }
   | { type: 'TOGGLE_CART' }
+  | { type: 'OPEN_CART' }
   | { type: 'CLOSE_CART' }
   | { type: 'INIT_CART'; items: CartItem[] };
 
@@ -210,6 +213,8 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       return { ...state, items: [] };
     case 'TOGGLE_CART':
       return { ...state, isOpen: !state.isOpen };
+    case 'OPEN_CART':
+      return { ...state, isOpen: true };
     case 'CLOSE_CART':
       return { ...state, isOpen: false };
     case 'INIT_CART':
