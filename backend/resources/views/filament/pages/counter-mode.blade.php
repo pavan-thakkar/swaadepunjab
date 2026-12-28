@@ -50,12 +50,20 @@
             .cm-lines { max-height: none !important; overflow: visible !important; }
             /* open-bill tabs stay pinned at the top — nothing gets cut while the bill scrolls */
             .cm-tabsbar { position: sticky; top: 0; z-index: 4; flex-shrink: 0; }
-            /* a bit more compact bottom, so more items fit in between */
-            .cm-foot { padding: 10px 18px 14px !important; gap: 8px !important; }
-            .cm-foot .cm-pay { height: 42px; }
-            .cm-foot .cm-go { height: 50px; }
         }
 
+        /* Compact bill footer: one summary line, slim pay buttons — leaves room for the dishes */
+        .cm-foot { padding: 8px 14px 10px; border-top: 1px solid #EDE0C4; display: flex; flex-direction: column; gap: 7px; background: #FBF8F1; border-radius: 0 0 18px 18px; }
+        .cm-sumline { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+        .cm-sumparts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; color: #6B5A3E; font-weight: 600; min-width: 0; }
+        .cm-sumparts .ok { color: #11622F; font-weight: 800; }
+        .cm-sumtotal { font-size: 20px; font-weight: 900; color: #1A0F00; white-space: nowrap; line-height: 1.1; text-align: right; }
+        .cm-sumtotal small { display: block; font-size: 11px; font-weight: 700; color: #6B5A3E; text-transform: uppercase; letter-spacing: .05em; }
+        .cm-pays { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+        .cm-foot .cm-pay { height: 38px; font-size: 13.5px; border-radius: 10px; }
+        .cm-payhint { font-size: 11.5px; color: #6B5A3E; margin-top: -3px; line-height: 1.3; }
+        .cm-foot .cm-go { height: 46px; font-size: 16px; }
+        .dark .cm-sumparts, .dark .cm-payhint, .dark .cm-sumtotal small { color: #d4d4d8; } .dark .cm-sumtotal { color: #fff; }
         .dark .cm-foot { background: rgb(24 24 27) !important; border-color: rgb(63 63 70) !important; }
         .dark .cm-search, .dark .cm-catnav { background: rgb(24 24 27); border-color: rgb(63 63 70); color: #fff; }
         .dark .cm-search input { color: #fff; }
@@ -241,23 +249,26 @@
                 @endif
             </div>
 
-            <div class="cm-foot" style="padding: 14px 18px 18px; border-top: 1px solid #EDE0C4; display: flex; flex-direction: column; gap: 10px; background: #FBF8F1; border-radius: 0 0 18px 18px">
-                <div class="sp-row" style="font-size: 14px"><span>Items ({{ array_sum(array_column($lines, 'qty')) }})</span><span>₹{{ number_format($subtotal, 0) }}</span></div>
-                @if ($discount > 0)<div class="sp-row" style="font-size: 14px; color: #11622F; font-weight: 700"><span>Offer: {{ $offer?->title }}</span><span>−₹{{ number_format($discount, 0) }}</span></div>@endif
-                @if (($gst['gst_amount'] ?? 0) > 0)
-                    <div class="sp-row" style="font-size: 13px; color: #6B5A3E"><span>GST {{ rtrim(rtrim(number_format($gst['gst_rate'], 2), '0'), '.') }}%{{ $gst['gst_mode'] === 'inclusive' ? ' (included)' : '' }}</span><span>{{ $gst['gst_mode'] === 'inclusive' ? '' : '+' }}₹{{ number_format($gst['gst_amount'], 2) }}</span></div>
-                @endif
-                @if ($deliveryFeeAmount > 0)<div class="sp-row" style="font-size: 14px"><span>🛵 Delivery charge</span><span>+₹{{ number_format($deliveryFeeAmount, fmod((float) $deliveryFeeAmount, 1) ? 2 : 0) }}</span></div>@endif
-                <div class="sp-row" style="font-size: 22px; font-weight: 900"><span>Total</span><span>₹{{ number_format($total, fmod((float) $total, 1) ? 2 : 0) }}</span></div>
-                <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
-                    <button type="button" class="cm-pay" aria-pressed="{{ $payment === 'cash' ? 'true' : 'false' }}" wire:click="$set('payment', 'cash')">Cash</button>
-                    <button type="button" class="cm-pay" aria-pressed="{{ $payment === 'upi' ? 'true' : 'false' }}" wire:click="$set('payment', 'upi')">UPI</button>
-                    <button type="button" class="cm-pay" aria-pressed="{{ $payment === 'card' ? 'true' : 'false' }}" wire:click="$set('payment', 'card')">Card</button>
+            <div class="cm-foot">
+                @php $fmt = fn ($v) => number_format((float) $v, fmod((float) $v, 1) ? 2 : 0); @endphp
+                <div class="cm-sumline">
+                    <div class="cm-sumparts">
+                        <span>{{ array_sum(array_column($lines, 'qty')) }} items ₹{{ number_format($subtotal, 0) }}</span>
+                        @if ($discount > 0)<span class="ok">Offer −₹{{ number_format($discount, 0) }}</span>@endif
+                        @if (($gst['gst_amount'] ?? 0) > 0)<span>GST {{ rtrim(rtrim(number_format($gst['gst_rate'], 2), '0'), '.') }}%{{ $gst['gst_mode'] === 'inclusive' ? ' incl.' : '' }} {{ $gst['gst_mode'] === 'inclusive' ? '' : '+' }}₹{{ number_format($gst['gst_amount'], 2) }}</span>@endif
+                        @if ($deliveryFeeAmount > 0)<span>🛵 +₹{{ $fmt($deliveryFeeAmount) }}</span>@endif
+                    </div>
+                    <div class="cm-sumtotal"><small>Total</small>₹{{ $fmt($total) }}</div>
+                </div>
+                <div class="cm-pays">
+                    <button type="button" class="cm-pay" aria-pressed="{{ $payment === 'cash' ? 'true' : 'false' }}" wire:click="$set('payment', 'cash')" title="Bill is settled as CASH when you place the order">Cash</button>
+                    <button type="button" class="cm-pay" aria-pressed="{{ $payment === 'upi' ? 'true' : 'false' }}" wire:click="$set('payment', 'upi')" title="Bill is settled as UPI when you place the order">UPI</button>
+                    <button type="button" class="cm-pay" aria-pressed="{{ $payment === 'card' ? 'true' : 'false' }}" wire:click="$set('payment', 'card')" title="Bill is settled as CARD when you place the order">Card</button>
                     <button type="button" class="cm-pay" aria-pressed="{{ $payment === 'later' ? 'true' : 'false' }}" wire:click="$set('payment', 'later')" title="Customer pays later (dine-in after eating, or cash on delivery) — settle the bill later from Orders">{{ $orderType === 'delivery' ? 'COD' : 'Pay later' }}</button>
                 </div>
-                <div style="font-size: 12px; color: #6B5A3E; margin-top: -4px">
-                    {{ $payment === 'later' ? ($orderType === 'delivery' ? 'Cash on delivery — settle the bill from Orders / Hisab when the rider brings the money.' : 'Bill stays “Unsettled” — settle it from Orders when the customer pays.') : 'Bill is settled as ' . strtoupper($payment) . ' when you place the order.' }}
-                </div>
+                @if ($payment === 'later')
+                    <div class="cm-payhint">{{ $orderType === 'delivery' ? 'COD — settle from Orders / Hisab when the rider brings the money.' : 'Bill stays “Unsettled” — settle it from Orders when the customer pays.' }}</div>
+                @endif
                 <button type="button" class="cm-go" wire:click="placeOrder" wire:loading.attr="disabled" @disabled(! count($lines))>
                     <span wire:loading.remove wire:target="placeOrder">Place order &amp; print · ₹{{ number_format($total, fmod((float) $total, 1) ? 2 : 0) }}</span>
                     <span wire:loading wire:target="placeOrder">Placing…</span>
